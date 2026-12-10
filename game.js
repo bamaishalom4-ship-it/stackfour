@@ -1,13 +1,14 @@
 /* ==========================================================================
-   Stack Four — Core Engine, AI, Tactile Motion, Warm Audio & PeerJS Online
-   No dependencies or build step; static vanilla JavaScript.
+   Stack Four — Core Engine, AI, Win Rings, 5-Step Tug-of-War,
+   Retro Stats/Achievements/High-Score Sheets, Warm Audio & PeerJS Online
    ========================================================================== */
 
 (() => {
   'use strict';
 
   /* ==================== CONSTANTS & CONFIGURATION ==================== */
-  const STORAGE_KEY = 'stackFour_v2_state';
+  const STORAGE_KEY = 'stackfour.v2';
+  const LEGACY_STORAGE_KEY = 'stackFour_v2_state';
   const PEER_PREFIX = 'stackfour-v2-';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -24,62 +25,155 @@
     expert: { key: 'expert', label: 'Expert AI', depth: 7, randomChance: 0.0, timeBudgetMs: 220 }
   };
 
-  const THEMES = ['classic', 'ocean', 'ember', 'mono', 'neon'];
-
-  const ACHIEVEMENTS = [
-    { id: 'first_win',    icon: '★', title: 'First Stack',    desc: 'Win your very first round.' },
-    { id: 'quick_win',    icon: '⚡', title: 'Quick Thinker',  desc: 'Win a round in 7 moves or fewer.' },
-    { id: 'grand_master', icon: '♛', title: 'Grand Master',   desc: 'Win a round on the 9×7 Grand board.' },
-    { id: 'speed_runner', icon: '◆', title: 'Pocket Champ',   desc: 'Win a round on the 5×5 Quick board.' },
-    { id: 'five_alive',   icon: '✦', title: 'Five Alive',     desc: 'Connect 5 or more discs in one win.' },
-    { id: 'double_line',  icon: '❖', title: 'Double Trouble', desc: 'Complete two winning lines on one drop.' },
-    { id: 'giant_slayer', icon: '▲', title: 'Giant Slayer',   desc: 'Defeat the Expert computer.' },
-    { id: 'hot_streak',   icon: '🔥', title: 'Hot Streak',    desc: 'Win 3 rounds in a row.' },
-    { id: 'clean_sweep',  icon: '◎', title: 'Clean Sweep',    desc: 'Win without using Undo or Hint.' },
-    { id: 'night_owl',    icon: '☾', title: 'Midnight Table', desc: 'Play a round in Midnight Neon.' }
+  const BUCKETS = [
+    { key: 'easy',   label: 'EASY' },
+    { key: 'medium', label: 'MEDIUM' },
+    { key: 'hard',   label: 'HARD' },
+    { key: 'expert', label: 'EXPERT' },
+    { key: 'local',  label: '2 PLAYERS' },
+    { key: 'online', label: 'ONLINE' }
   ];
 
-  // SVG board coordinate geometry (shared between SVG frontplate & disc layer)
+  const THEMES = ['classic', 'ocean', 'ember', 'mono', 'neon'];
+
+  const OUTCOME_QUOTES = {
+    win: [
+      'Brilliant. You read the board perfectly.',
+      'Clean finish. The table is yours!',
+      'Sharp drop. Nobody saw that coming.',
+      'Masterful play. Care for another?'
+    ],
+    loss: [
+      'Never give up. Play again!',
+      'So close. One move changed everything.',
+      'Tough break. Ready for revenge?',
+      'You almost had it. Run it back!'
+    ],
+    draw: [
+      'Nobody blinked. Go again?',
+      'Dead even. Settle it next round!',
+      'Not a single inch given. Rematch?'
+    ]
+  };
+
+  // SVG board coordinate geometry (shared between SVG frontplate, disc layer & win overlay)
   const CELL_UNIT = 100;
   const PAD_UNIT = 24;
   const HOLE_RADIUS = 39;
   const DISC_UNIT = 84;
 
-  /* ==================== PERSISTED DATA ==================== */
-  const defaultPersisted = () => ({
-    settings: {
-      theme: 'classic',
-      colorblind: false,
-      sound: true,
-      reducedMotion: false
-    },
-    stats: {
-      played: 0,
-      wins: 0,
-      losses: 0,
-      draws: 0,
-      streak: 0,
-      bestStreak: 0,
-      totalPoints: 0,
-      fastestWin: null,
-      expertWins: 0
-    },
-    achievements: {}
-  });
+  /* ==================== 33 ACHIEVEMENTS CATALOG ==================== */
+  const ACHIEVEMENTS = [
+    { id: 'first_blood',    title: 'First blood',               desc: 'Win your first match against the computer',                  badge: '1',   tone: 'red' },
+    { id: 'play_10',        title: '10 and counting',           desc: 'Play 10 matches',                                            badge: '10',  tone: 'blue',   target: 10,   progress: (a) => a.totalGames },
+    { id: 'play_100',       title: 'Graining experience',       desc: 'Play 100 matches',                                           badge: '100', tone: 'blue',   target: 100,  progress: (a) => a.totalGames },
+    { id: 'play_500',       title: 'Expert',                    desc: 'Play 500 matches',                                           badge: '500', tone: 'purple', target: 500,  progress: (a) => a.totalGames },
+    { id: 'play_1000',      title: "I'm a fan",                 desc: 'Play 1000 matches',                                          badge: '1K',  tone: 'purple', target: 1000, progress: (a) => a.totalGames },
+    { id: 'play_5000',      title: 'Inseparable',               desc: 'Play 5000 matches',                                          badge: '5K',  tone: 'gold',   target: 5000, progress: (a) => a.totalGames },
+    { id: 'win_25',         title: 'Quarter century',           desc: 'Win 25 matches',                                             badge: '25',  tone: 'green',  target: 25,   progress: (a) => a.totalWins },
+    { id: 'win_100',        title: 'Centurion',                 desc: 'Win 100 matches',                                            badge: '100', tone: 'gold',   target: 100,  progress: (a) => a.totalWins },
+    { id: 'time_1h',        title: 'Time flies',                desc: 'Play for one hour in total',                                 badge: '1H',  tone: 'teal',   target: 60,   unit: 'min', progress: (a) => Math.floor(a.totalTimeMs / 60000) },
+    { id: 'points_1000',    title: 'Point collector',           desc: 'Score 1000 points in total',                                 badge: '1K',  tone: 'gold',   target: 1000, progress: (a) => a.totalPoints },
+    { id: 'speedy_30s',     title: 'Speedy Gonzales',           desc: 'Win a match in under 30 seconds',                            badge: '30"', tone: 'teal' },
+    { id: 'fast_10s',       title: 'Fast as lightning',         desc: 'Win a match in under 10 seconds',                            badge: '10"', tone: 'gold' },
+    { id: 'moves_8',        title: 'Lightning moves',           desc: 'Win in 8 of your own moves or fewer',                        badge: '8',   tone: 'green' },
+    { id: 'play_2p',        title: 'Human versus human',        desc: 'Play a 2-player match',                                      badge: '2P',  tone: 'blue' },
+    { id: 'play_online',    title: 'The world is your oyster',  desc: 'Play an online match',                                       badge: 'NET', tone: 'teal' },
+    { id: 'the_magician',   title: 'The magician',              desc: 'Reach 100% of the tug-of-war gauge',                         badge: '★',   tone: 'purple' },
+    { id: 'connect_5',      title: 'Fantastic five',            desc: 'Win connecting 5 discs',                                     badge: '5',   tone: 'green' },
+    { id: 'connect_6',      title: 'Six little chips',          desc: 'Win connecting 6',                                           badge: '6',   tone: 'teal' },
+    { id: 'connect_7',      title: 'Seventh heaven',            desc: 'Win connecting 7',                                           badge: '7',   tone: 'purple' },
+    { id: 'connect_8',      title: 'Bragadocious',              desc: 'Win connecting 8',                                           badge: '8',   tone: 'gold' },
+    { id: 'double_trouble', title: 'Double trouble',            desc: 'Complete two lines with one disc',                           badge: '×2',  tone: 'red' },
+    { id: 'streak_med_5',   title: 'Best fingertips',           desc: 'Win 5 in a row on Medium',                                   badge: '5',   tone: 'green',  target: 5,    progress: (a) => a.bestRun.medium },
+    { id: 'streak_hard_5',  title: 'The winner takes it all',   desc: 'Win 5 in a row on Hard',                                     badge: '5',   tone: 'red',    target: 5,    progress: (a) => a.bestRun.hard },
+    { id: 'streak_easy_10', title: 'High ten',                  desc: 'Win 10 in a row on Easy',                                    badge: '10',  tone: 'blue',   target: 10,   progress: (a) => a.bestRun.easy },
+    { id: 'streak_med_10',  title: 'Tell us your tricks',       desc: 'Win 10 in a row on Medium',                                  badge: '10',  tone: 'purple', target: 10,   progress: (a) => a.bestRun.medium },
+    { id: 'streak_hard_10', title: 'The smasher',               desc: 'Win 10 in a row on Hard',                                    badge: '10',  tone: 'gold',   target: 10,   progress: (a) => a.bestRun.hard },
+    { id: 'brain_trust',    title: 'Brain trust',               desc: 'Beat Hard or Expert',                                        badge: 'IQ',  tone: 'purple' },
+    { id: 'grandmaster',    title: 'Grandmaster',               desc: 'Beat Expert without a hint',                                 badge: '♛',   tone: 'gold' },
+    { id: 'no_help',        title: 'No help needed',            desc: 'Win without undo or hint',                                   badge: '✓',   tone: 'green' },
+    { id: 'bounce_back',    title: 'Bounce back',               desc: 'Win right after a loss',                                     badge: '↺',   tone: 'blue' },
+    { id: 'comeback',       title: 'Comeback',                  desc: 'Win after the computer had three in a row with an open slot', badge: '↑',  tone: 'red' },
+    { id: 'draws_10',       title: 'Tied up',                   desc: 'Draw 10 matches',                                            badge: '10',  tone: 'teal',   target: 10,   progress: (a) => a.totalTied },
+    { id: 'go_big',         title: 'Go big',                    desc: 'Win on the Grand board',                                     badge: '9×7', tone: 'gold' }
+  ];
+
+  /* ==================== VERSIONED PERSISTENCE (stackfour.v2) ==================== */
+  function emptyBucket() {
+    return {
+      points: 0,
+      games: 0,
+      won: 0,
+      tied: 0,
+      lost: 0,
+      currentRun: 0,
+      bestRun: 0,
+      totalTimeMs: 0,
+      fastestWinMs: null,
+      lastGame: null // { points, run, timeMs, isNewBestTime }
+    };
+  }
+
+  function defaultPersisted() {
+    const statsByBucket = {};
+    BUCKETS.forEach((b) => { statsByBucket[b.key] = emptyBucket(); });
+    return {
+      version: 2,
+      settings: {
+        theme: 'classic',
+        colorblind: false,
+        sound: true,
+        reducedMotion: false
+      },
+      statsByBucket,
+      highScores: [], // [{ points, bucket, date }]
+      achievements: {
+        unlocked: {},
+        seenCount: 0
+      },
+      lastOutcome: null
+    };
+  }
 
   function loadPersisted() {
+    const base = defaultPersisted();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultPersisted();
+      if (!raw) {
+        // Carry over settings from earlier key if present
+        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          if (legacy && legacy.settings) {
+            base.settings = { ...base.settings, ...legacy.settings };
+          }
+        }
+        return base;
+      }
+
       const parsed = JSON.parse(raw);
-      const base = defaultPersisted();
-      return {
-        settings: { ...base.settings, ...(parsed.settings || {}) },
-        stats: { ...base.stats, ...(parsed.stats || {}) },
-        achievements: { ...(parsed.achievements || {}) }
-      };
+      base.settings = { ...base.settings, ...(parsed.settings || {}) };
+      BUCKETS.forEach((b) => {
+        if (parsed.statsByBucket && parsed.statsByBucket[b.key]) {
+          base.statsByBucket[b.key] = { ...emptyBucket(), ...parsed.statsByBucket[b.key] };
+        }
+      });
+      if (Array.isArray(parsed.highScores)) {
+        base.highScores = parsed.highScores.slice(0, 10);
+      }
+      if (parsed.achievements) {
+        base.achievements = {
+          unlocked: { ...(parsed.achievements.unlocked || {}) },
+          seenCount: Number(parsed.achievements.seenCount || 0)
+        };
+      }
+      if (parsed.lastOutcome) {
+        base.lastOutcome = parsed.lastOutcome;
+      }
+      return base;
     } catch {
-      return defaultPersisted();
+      return base;
     }
   }
 
@@ -89,8 +183,39 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     } catch {
-      // Ignore storage quota / privacy mode errors
+      // Ignore storage quota or blocked storage gracefully
     }
+  }
+
+  function computeAggregateStats() {
+    let totalGames = 0;
+    let totalWins = 0;
+    let totalTied = 0;
+    let totalPoints = 0;
+    let totalTimeMs = 0;
+    let maxStreak = 0;
+    const bestRun = {};
+
+    BUCKETS.forEach((b) => {
+      const s = persisted.statsByBucket[b.key];
+      totalGames += s.games;
+      totalWins += s.won;
+      totalTied += s.tied;
+      totalPoints += s.points;
+      totalTimeMs += s.totalTimeMs;
+      if (s.currentRun > maxStreak) maxStreak = s.currentRun;
+      bestRun[b.key] = s.bestRun;
+    });
+
+    return {
+      totalGames,
+      totalWins,
+      totalTied,
+      totalPoints,
+      totalTimeMs,
+      maxStreak,
+      bestRun
+    };
   }
 
   /* ==================== WARM WEB AUDIO SYNTH ==================== */
@@ -128,7 +253,6 @@
       return buffer;
     }
 
-    // Soft filtered wooden hover tap
     playHover() {
       const ctx = this.ensureContext();
       if (!ctx || !this.noiseBuffer) return;
@@ -152,7 +276,6 @@
       src.stop(now + 0.03);
     }
 
-    // Tactile UI click
     playTap() {
       const ctx = this.ensureContext();
       if (!ctx) return;
@@ -170,14 +293,12 @@
       osc.stop(now + 0.045);
     }
 
-    // Warm plastic/wood chip clack (scaled by drop row & velocity)
     playClack(row = 3, strength = 1) {
       const ctx = this.ensureContext();
       if (!ctx) return;
       const now = ctx.currentTime;
       const pitchBase = Math.max(150, 260 - row * 14);
 
-      // Body resonance
       const osc = ctx.createOscillator();
       const bodyGain = ctx.createGain();
       osc.type = 'triangle';
@@ -197,7 +318,6 @@
       osc.start(now);
       osc.stop(now + 0.08);
 
-      // Crisp filtered plastic click transient
       if (this.noiseBuffer) {
         const src = ctx.createBufferSource();
         src.buffer = this.noiseBuffer;
@@ -218,7 +338,6 @@
       }
     }
 
-    // Undo wooden reverse pop
     playUndo() {
       const ctx = this.ensureContext();
       if (!ctx) return;
@@ -236,11 +355,10 @@
       osc.stop(now + 0.075);
     }
 
-    // Warm marimba win arpeggio
     playWin() {
       const ctx = this.ensureContext();
       if (!ctx) return;
-      const notes = [392.0, 493.88, 587.33, 783.99]; // G4, B4, D5, G5
+      const notes = [392.0, 493.88, 587.33, 783.99];
       notes.forEach((freq, idx) => {
         const t = ctx.currentTime + idx * 0.085;
         const osc = ctx.createOscillator();
@@ -277,7 +395,6 @@
       });
     }
 
-    // Mellow two-tone draw cadence
     playDraw() {
       const ctx = this.ensureContext();
       if (!ctx) return;
@@ -300,7 +417,7 @@
 
   const audio = new TabletopAudio();
 
-  /* ==================== GAME STATE ==================== */
+  /* ==================== SESSION GAME STATE ==================== */
   const state = {
     screen: 'title', // 'title' | 'game'
     mode: 'cpu',     // 'cpu' | 'local' | 'online'
@@ -310,19 +427,30 @@
     rows: 6,
     cols: 7,
     connect: 4,
-    board: [],        // 2D array [r][c] => 0 | 1 | 2
-    history: [],      // [{ r, c, player }]
-    currentPlayer: 1, // 1 | 2
+    board: [],
+    history: [],
+    currentPlayer: 1,
     startingPlayer: 1,
-    status: 'idle',   // 'idle' | 'playing' | 'won' | 'draw'
-    winner: null,     // null | 1 | 2
-    winCells: [],     // [{ r, c }]
-    winLines: [],     // [[{r,c}, ...]]
+    status: 'idle', // 'idle' | 'playing' | 'won' | 'draw'
+    winner: null,
+    winCells: [],
+    winLines: [],
     lastAwardedPoints: 0,
 
     scores: { 1: 0, 2: 0 },
     round: 1,
-    usedAssistThisRound: false,
+
+    // 5-step tug-of-war: -5 (P1 max) .. 0 (centre) .. +5 (P2 max). Session-only!
+    tugStep: 0,
+
+    // Per-round telemetry for stats & achievements
+    roundStartTime: null,
+    lastRoundTimeMs: 0,
+    usedUndoThisRound: false,
+    usedHintThisRound: false,
+    cpuHadThreatThisRound: false,
+    justSetBestTime: false,
+    statsBucketIndex: 1, // default MEDIUM
 
     isAnimatingDrop: false,
     isAiThinking: false,
@@ -332,18 +460,16 @@
     hoveredCol: 3,
     hintCol: null,
 
-    // Online state (PeerJS)
     online: {
       peer: null,
       conn: null,
       roomCode: null,
-      role: null,     // 'host' (player 1) | 'guest' (player 2)
+      role: null,
       localPlayer: 1,
-      status: 'idle'  // 'idle' | 'loading' | 'connected' | 'error'
+      status: 'idle'
     }
   };
 
-  // Draft selections for New Game sheet
   const sheetDraft = {
     mode: 'cpu',
     difficulty: 'medium',
@@ -361,14 +487,14 @@
     screenTitle: $('screen-title'),
     screenGame: $('screen-game'),
 
-    // Title controls
+    // Title
     titleModeGroup: $('title-mode-group'),
     titleDifficultyGroup: $('title-difficulty-group'),
     titleDifficultyPills: $('title-difficulty-pills'),
     titleVariantGroup: $('title-variant-group'),
     btnStartPlay: $('btn-start-play'),
 
-    // Game HUD
+    // Game HUD & Tug-of-War
     btnHome: $('btn-home'),
     matchMetaText: $('match-meta-text'),
     btnSoundToggle: $('btn-sound-toggle'),
@@ -379,9 +505,11 @@
     nameP2: $('name-p2'),
     scoreP1: $('score-p1'),
     scoreP2: $('score-p2'),
+    tugWrapper: $('tug-wrapper'),
     tugTrack: $('tug-track'),
     tugFillP1: $('tug-fill-p1'),
     tugFillP2: $('tug-fill-p2'),
+    tugDots: $('tug-dots'),
     tugKnob: $('tug-knob'),
     roundCounter: $('round-counter'),
     turnBanner: $('turn-banner'),
@@ -419,6 +547,7 @@
     sheetResult: $('sheet-result'),
     sheetStats: $('sheet-stats'),
     sheetAchievements: $('sheet-achievements'),
+    sheetHighscore: $('sheet-highscore'),
     sheetSettings: $('sheet-settings'),
     sheetHelp: $('sheet-help'),
     sheetOnline: $('sheet-online'),
@@ -431,27 +560,42 @@
     btnSheetResetScores: $('btn-sheet-reset-scores'),
     btnSheetStart: $('btn-sheet-start'),
 
-    // Result sheet
-    resultEmblem: $('result-emblem'),
-    resultTitle: $('result-title'),
-    resultSubtitle: $('result-subtitle'),
-    resultPoints: $('result-points'),
-    resultMatchScore: $('result-match-score'),
-    btnResultPeek: $('btn-result-peek'),
+    // Retro Game Over sheet
+    resultBanner: $('result-banner'),
+    resultBannerTitle: $('result-banner-title'),
+    resultQuote: $('result-quote'),
+    resultDetail: $('result-detail'),
     btnResultRematch: $('btn-result-rematch'),
+    resultRowBest: $('result-row-best'),
+    resultRowPoints: $('result-row-points'),
+    resultRowAch: $('result-row-ach'),
+    dotStats: $('dot-stats'),
+    dotAchievements: $('dot-achievements'),
 
-    // Stats & Achievements
-    statPlayed: $('stat-played'),
-    statWinrate: $('stat-winrate'),
-    statStreak: $('stat-streak'),
-    statBestStreak: $('stat-best-streak'),
-    statPoints: $('stat-points'),
-    statFastest: $('stat-fastest'),
-    statWdl: $('stat-wdl'),
-    statExpertWins: $('stat-expert-wins'),
+    // Retro Statistics sheet
+    btnStatsPrev: $('btn-stats-prev'),
+    btnStatsNext: $('btn-stats-next'),
+    statsBucketLabel: $('stats-bucket-label'),
+    statLastPoints: $('stat-last-points'),
+    statLastRun: $('stat-last-run'),
+    statLastTime: $('stat-last-time'),
+    statTotalPoints: $('stat-total-points'),
+    statGamesPlayed: $('stat-games-played'),
+    statGamesWon: $('stat-games-won'),
+    statGamesTied: $('stat-games-tied'),
+    statWinPct: $('stat-win-pct'),
+    statBestRun: $('stat-best-run'),
+    statAvgTime: $('stat-avg-time'),
+    statMinWinTime: $('stat-min-win-time'),
+    badgeNewBest: $('badge-new-best'),
+    statTimePlayed: $('stat-time-played'),
     btnResetStats: $('btn-reset-stats'),
+
+    // Retro Achievements & High-Score sheets
     achievementsProgress: $('achievements-progress'),
     achievementsList: $('achievements-list'),
+    highscoreEmpty: $('highscore-empty'),
+    highscoreList: $('highscore-list'),
 
     // Settings
     toggleColorblind: $('toggle-colorblind'),
@@ -484,7 +628,7 @@
     menuGoTitle: $('menu-go-title')
   };
 
-  /* ==================== HELPERS ==================== */
+  /* ==================== HELPERS & TIME FORMATTING ==================== */
   function isReducedMotion() {
     return (
       persisted.settings.reducedMotion ||
@@ -492,9 +636,50 @@
     );
   }
 
-  function showToast(message, duration = 2400) {
-    // Keep toast region clean by replacing older toasts beyond 1 visible
-    while (dom.toastRegion.children.length >= 1) {
+  function currentBucketKey() {
+    if (state.mode === 'cpu') return state.difficulty;
+    if (state.mode === 'online') return 'online';
+    return 'local';
+  }
+
+  function bucketLabel(key) {
+    const found = BUCKETS.find((b) => b.key === key);
+    return found ? found.label : key.toUpperCase();
+  }
+
+  // Format: 48", 3' 07", 7h 11' 55"
+  function formatDuration(ms) {
+    if (ms === null || ms === undefined || Number.isNaN(ms)) return '—';
+    const totalSec = Math.max(0, Math.round(ms / 1000));
+    if (totalSec < 60) {
+      return `${totalSec}"`;
+    }
+    const hours = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const secStr = String(secs).padStart(2, '0');
+    if (hours === 0) {
+      return `${mins}' ${secStr}"`;
+    }
+    const minStr = String(mins).padStart(2, '0');
+    return `${hours}h ${minStr}' ${secStr}"`;
+  }
+
+  function pickRandom(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  /* ==================== TOAST & SEQUENTIAL ACHIEVEMENT QUEUE ==================== */
+  const toastQueue = [];
+  let isDrainingQueue = false;
+  let activeToastTimer = null;
+
+  function displaySingleToast(message, duration = 2200) {
+    if (activeToastTimer) {
+      clearTimeout(activeToastTimer);
+      activeToastTimer = null;
+    }
+    while (dom.toastRegion.children.length > 0) {
       dom.toastRegion.firstElementChild.remove();
     }
     const el = document.createElement('div');
@@ -502,19 +687,44 @@
     el.textContent = message;
     dom.toastRegion.appendChild(el);
     requestAnimationFrame(() => el.classList.add('is-shown'));
-    setTimeout(() => {
+    activeToastTimer = setTimeout(() => {
       el.classList.remove('is-shown');
-      setTimeout(() => el.remove(), 260);
+      setTimeout(() => el.remove(), 240);
+      activeToastTimer = null;
     }, duration);
   }
 
+  function showToast(message, duration = 2200) {
+    if (isDrainingQueue) {
+      toastQueue.push({ message, duration });
+      return;
+    }
+    displaySingleToast(message, duration);
+  }
+
+  function enqueueSequentialToast(message) {
+    toastQueue.push({ message, duration: 1220 });
+    if (!isDrainingQueue) {
+      drainToastQueue();
+    }
+  }
+
+  function drainToastQueue() {
+    if (toastQueue.length === 0) {
+      isDrainingQueue = false;
+      return;
+    }
+    isDrainingQueue = true;
+    const next = toastQueue.shift();
+    displaySingleToast(next.message, next.duration);
+    setTimeout(() => {
+      drainToastQueue();
+    }, 1400);
+  }
+
   function playerLabel(p) {
-    if (state.mode === 'cpu') {
-      return p === 1 ? 'You' : 'Computer';
-    }
-    if (state.mode === 'online') {
-      return p === state.online.localPlayer ? 'You' : 'Opponent';
-    }
+    if (state.mode === 'cpu') return p === 1 ? 'You' : 'Computer';
+    if (state.mode === 'online') return p === state.online.localPlayer ? 'You' : 'Opponent';
     return p === 1 ? 'Player 1' : 'Player 2';
   }
 
@@ -544,7 +754,6 @@
     dom.html.setAttribute('data-colorblind', String(Boolean(colorblind)));
     dom.html.setAttribute('data-reduced-motion', String(Boolean(reducedMotion)));
 
-    // Sync theme pickers everywhere (title, settings sheet, desktop sidebar)
     document.querySelectorAll('[data-theme-picker]').forEach((group) => {
       group.querySelectorAll('[data-theme-value]').forEach((btn) => {
         const selected = btn.dataset.themeValue === safeTheme;
@@ -558,7 +767,6 @@
     dom.toggleReducedMotion.checked = Boolean(reducedMotion);
     dom.btnSoundToggle.setAttribute('aria-pressed', String(Boolean(sound)));
 
-    // Update meta theme-color for mobile browsers
     const metaColors = {
       classic: '#1d1815',
       ocean: '#0f1d24',
@@ -576,9 +784,6 @@
     savePersisted();
     applySettings();
     audio.playTap();
-    if (themeName === 'neon' && state.screen === 'game') {
-      unlockAchievement('night_owl');
-    }
   }
 
   /* ==================== BOTTOM SHEET MANAGER ==================== */
@@ -598,14 +803,28 @@
       lastFocusBeforeSheet = document.activeElement;
     }
 
-    if (sheetId === 'sheet-stats') renderStats();
-    if (sheetId === 'sheet-achievements') renderAchievements();
+    if (sheetId === 'sheet-stats') {
+      const idx = BUCKETS.findIndex((b) => b.key === currentBucketKey());
+      state.statsBucketIndex = idx >= 0 ? idx : 1;
+      renderStats();
+      state.justSetBestTime = false;
+      updateNotificationDots();
+    }
+    if (sheetId === 'sheet-achievements') {
+      markAchievementsSeen();
+      renderAchievements();
+      updateNotificationDots();
+    }
+    if (sheetId === 'sheet-highscore') renderHighScores();
     if (sheetId === 'sheet-new-game') syncNewGameSheetDraft();
     if (sheetId === 'sheet-online') renderOnlineSheet();
 
     dom.sheetBackdrop.hidden = false;
     target.hidden = false;
     activeSheet = target;
+
+    const scrollArea = target.querySelector('.retro-scroll-body, .sheet-body');
+    if (scrollArea) scrollArea.scrollTop = 0;
 
     requestAnimationFrame(() => {
       dom.sheetBackdrop.classList.add('is-open');
@@ -663,7 +882,6 @@
         const { cx, cy } = cellCenterSvg(r, c);
         circlesMask.push(`<circle cx="${cx}" cy="${cy}" r="${HOLE_RADIUS}" fill="#000"/>`);
 
-        // Realistic molded hole walls: upper shadow crescent + lower catchlight rim
         const R = HOLE_RADIUS + 1.2;
         const xL = cx - R;
         const xR = cx + R;
@@ -697,17 +915,9 @@
             ${circlesMask.join('')}
           </mask>
         </defs>
-
-        <!-- Molded glossy front plate with true cut-out circular holes -->
         <rect width="${w}" height="${h}" rx="34" fill="url(#bf-plastic)" mask="url(#${maskId})"/>
-
-        <!-- Top specular sheen along upper frame lip -->
         <rect x="16" y="6" width="${w - 32}" height="28" rx="14" fill="url(#bf-sheen)" mask="url(#${maskId})"/>
-
-        <!-- Outer bevelled rim -->
         <rect x="4" y="4" width="${w - 8}" height="${h - 8}" rx="30" fill="none" stroke="url(#bf-bevel)" stroke-width="7"/>
-
-        <!-- Per-hole recessed shadows & catchlights -->
         <g>${holeBevels.join('')}</g>
       </svg>
     `;
@@ -753,11 +963,9 @@
     const { w, h } = boardSvgDimensions();
     const aspect = w / h;
 
-    // Reserve height for preview rail (~0.96 * cellPx + 6px) + feet/shadow (22px)
     const availW = Math.max(240, stageRect.width - 8);
-    const availH = Math.max(220, stageRect.height - 8);
+    const availH = Math.max(210, stageRect.height - 8);
 
-    // Since cellPx = boardW * (CELL_UNIT / w), totalAssemblyH = boardW / aspect + boardW * (0.98 * CELL_UNIT / w) + 28
     const heightFactor = (1 / aspect) + (0.98 * CELL_UNIT) / w;
     const maxWFromH = (availH - 28) / heightFactor;
     const maxDesktopCap = state.cols === 9 ? 620 : state.cols === 5 ? 460 : 540;
@@ -770,10 +978,13 @@
     dom.boardAssembly.style.setProperty('--board-px-h', `${boardH}px`);
     dom.boardAssembly.style.setProperty('--cell-px', `${cellPx.toFixed(2)}px`);
 
-    // Keep preview disc snapped accurately after resize
     previewAnim.snapToColumn(state.hoveredCol);
-    // Keep tug knob aligned after resize
-    updateScoreHud();
+    updateTugOfWar();
+
+    // Recompute SVG win rings & connecting line coordinates on resize/scale change
+    if (state.status === 'won' && state.winLines.length > 0) {
+      renderWinOverlay({ winLines: state.winLines, winCells: state.winCells }, { instant: true });
+    }
   }
 
   const stageResizeObserver = new ResizeObserver(() => fitBoardToStage());
@@ -858,7 +1069,7 @@
     });
   }
 
-  /* ==================== BOARD LOGIC & WIN DETECTION ==================== */
+  /* ==================== BOARD LOGIC, WIN & THREAT DETECTION ==================== */
   function createEmptyBoard(rows, cols) {
     return Array.from({ length: rows }, () => Array(cols).fill(0));
   }
@@ -878,14 +1089,41 @@
     return true;
   }
 
+  // Used for Comeback achievement (#31): computer had 3 in a row with an open slot
+  function hasThreeInRowWithOpenSlot(board, player) {
+    const rows = board.length;
+    const cols = board[0].length;
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        for (const [dr, dc] of dirs) {
+          const endR = r + dr * 3;
+          const endC = c + dc * 3;
+          if (endR < 0 || endR >= rows || endC < 0 || endC >= cols) continue;
+
+          let mine = 0;
+          let empty = 0;
+          for (let k = 0; k < 4; k++) {
+            const val = board[r + dr * k][c + dc * k];
+            if (val === player) mine++;
+            else if (val === 0) empty++;
+          }
+          if (mine === 3 && empty === 1) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function findWinningResult(board, player, connect) {
     const rows = board.length;
     const cols = board[0].length;
     const dirs = [
-      [0, 1],  // horizontal
-      [1, 0],  // vertical
-      [1, 1],  // diag down-right
-      [1, -1]  // diag down-left
+      [0, 1],
+      [1, 0],
+      [1, 1],
+      [1, -1]
     ];
 
     const winLines = [];
@@ -896,7 +1134,6 @@
       for (let c = 0; c < cols; c++) {
         if (board[r][c] !== player) continue;
         for (const [dr, dc] of dirs) {
-          // Only start scanning from the beginning of a maximal contiguous run
           const prevR = r - dr;
           const prevC = c - dc;
           if (
@@ -995,17 +1232,12 @@
     const cols = board[0].length;
     let score = 0;
 
-    // Center column preference
     const centerCol = Math.floor(cols / 2);
     for (let r = 0; r < rows; r++) {
       if (board[r][centerCol] === aiPlayer) score += 6;
       else if (board[r][centerCol] === oppPlayer) score -= 5;
-      if (centerCol - 1 >= 0) {
-        if (board[r][centerCol - 1] === aiPlayer) score += 2;
-      }
-      if (centerCol + 1 < cols) {
-        if (board[r][centerCol + 1] === aiPlayer) score += 2;
-      }
+      if (centerCol - 1 >= 0 && board[r][centerCol - 1] === aiPlayer) score += 2;
+      if (centerCol + 1 < cols && board[r][centerCol + 1] === aiPlayer) score += 2;
     }
 
     const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
@@ -1042,7 +1274,6 @@
     const cfg = DIFFICULTIES[difficultyKey] || DIFFICULTIES.medium;
     const work = cloneBoard(board);
 
-    // 1. Immediate winning move?
     for (const c of validCols) {
       const r = getDropRow(work, c);
       work[r][c] = player;
@@ -1054,7 +1285,6 @@
       }
     }
 
-    // 2. Immediate opponent win to block?
     for (const c of validCols) {
       const r = getDropRow(work, c);
       work[r][c] = opp;
@@ -1066,12 +1296,10 @@
       }
     }
 
-    // Playful randomness on Easy / occasional variance on Medium
     if (cfg.randomChance > 0 && Math.random() < cfg.randomChance) {
       return validCols[Math.floor(Math.random() * validCols.length)];
     }
 
-    // Cap depth slightly on 9x7 Grand so frames remain silky smooth
     const maxDepth =
       board[0].length >= 9
         ? Math.min(cfg.depth, difficultyKey === 'expert' ? 5 : 4)
@@ -1085,13 +1313,9 @@
         timedOut = true;
         return 0;
       }
-
       const moves = getValidColumnsOrdered(work);
       if (moves.length === 0) return 0;
-
-      if (depth === 0) {
-        return evaluateBoard(work, turnPlayer, connect);
-      }
+      if (depth === 0) return evaluateBoard(work, turnPlayer, connect);
 
       let bestVal = -Infinity;
       const nextPlayer = turnPlayer === 1 ? 2 : 1;
@@ -1114,11 +1338,9 @@
         if (val > alpha) alpha = val;
         if (alpha >= beta) break;
       }
-
       return bestVal;
     }
 
-    // Iterative deepening for smooth time-budgeted Expert play
     let bestCol = validCols[0];
     const startDepth = difficultyKey === 'expert' ? 3 : maxDepth;
 
@@ -1213,7 +1435,6 @@
         return;
       }
 
-      // Distance from preview rail above the board down to the target cell
       const startYPct = -((row + 1.48) * (CELL_UNIT / DISC_UNIT) * 100);
       const duration = Math.round(285 + row * 45);
       const bounceHeight = Math.min(26, 12 + row * 2.2);
@@ -1230,7 +1451,6 @@
         { duration, fill: 'none' }
       );
 
-      // Schedule impact clack + board micro-shake right as the disc hits bottom
       const impactMs = Math.round(duration * 0.57);
       const secondBounceMs = Math.round(duration * 0.87);
 
@@ -1247,53 +1467,50 @@
     });
   }
 
-  /* ==================== WIN SEQUENCE & CONFETTI ==================== */
-  function renderWinLines(winLines) {
+  /* ==================== 1. ANIMATED SVG WIN CAPSULE OUTLINE ==================== */
+  function renderWinOverlay(winResult, { instant = false } = {}) {
     dom.boardWinLayer.innerHTML = '';
-    const { w, h } = boardSvgDimensions();
     const boardW = dom.boardFrame.clientWidth;
     const boardH = dom.boardFrame.clientHeight;
-    if (!boardW || !boardH) return;
+    if (!boardW || !boardH || !winResult || !winResult.winLines.length) return;
 
-    winLines.forEach((line, lineIdx) => {
-      const start = cellCenterSvg(line[0].r, line[0].c);
-      const end = cellCenterSvg(line[line.length - 1].r, line[line.length - 1].c);
+    const { w, h } = boardSvgDimensions();
+    const cellPx = boardW * (CELL_UNIT / w);
+    const radius = +(cellPx * 0.45).toFixed(2);
+    const noAnim = instant || isReducedMotion();
 
-      const x1 = (start.cx / w) * boardW;
-      const y1 = (start.cy / h) * boardH;
-      const x2 = (end.cx / w) * boardW;
-      const y2 = (end.cy / h) * boardH;
+    const capsuleParts = [];
 
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const dist = Math.hypot(dx, dy);
-      const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    winResult.winLines.forEach((line, lineIdx) => {
+      const first = cellCenterSvg(line[0].r, line[0].c);
+      const last = cellCenterSvg(line[line.length - 1].r, line[line.length - 1].c);
 
-      const bar = document.createElement('div');
-      bar.className = 'win-line-bar';
-      bar.style.left = `${x1}px`;
-      bar.style.top = `${y1 - 4}px`;
-      bar.style.width = `${dist}px`;
-      dom.boardWinLayer.appendChild(bar);
+      const x1 = (first.cx / w) * boardW;
+      const y1 = (first.cy / h) * boardH;
+      const x2 = (last.cx / w) * boardW;
+      const y2 = (last.cy / h) * boardH;
 
-      if (isReducedMotion()) {
-        bar.style.transform = `rotate(${angleDeg}deg) scaleX(1)`;
-        bar.style.opacity = '0.92';
-      } else {
-        bar.animate(
-          [
-            { transform: `rotate(${angleDeg}deg) scaleX(0)`, opacity: 0 },
-            { transform: `rotate(${angleDeg}deg) scaleX(1)`, opacity: 0.96 }
-          ],
-          {
-            duration: 360,
-            delay: 160 + lineIdx * 90,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            fill: 'forwards'
-          }
-        );
-      }
+      const dist = Math.hypot(x2 - x1, y2 - y1);
+      const angleDeg = +((Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI).toFixed(2);
+      const rectW = +(dist + radius * 2).toFixed(2);
+      const rectH = +(radius * 2).toFixed(2);
+      const perimeter = +(2 * dist + 2 * Math.PI * radius).toFixed(2);
+
+      const delay = noAnim ? 0 : lineIdx * 180;
+      const offset = noAnim ? 0 : perimeter;
+      const xform = `translate(${x1.toFixed(2)} ${y1.toFixed(2)}) rotate(${angleDeg})`;
+
+      capsuleParts.push(
+        `<rect class="win-capsule-outline" x="${(-radius).toFixed(2)}" y="${(-radius).toFixed(2)}" width="${rectW}" height="${rectH}" rx="${radius}" ry="${radius}" transform="${xform}" stroke-dasharray="${perimeter}" stroke-dashoffset="${offset}" style="animation-delay:${delay}ms"/>`,
+        `<rect class="win-capsule-stroke" x="${(-radius).toFixed(2)}" y="${(-radius).toFixed(2)}" width="${rectW}" height="${rectH}" rx="${radius}" ry="${radius}" transform="${xform}" stroke-dasharray="${perimeter}" stroke-dashoffset="${offset}" style="animation-delay:${delay}ms"/>`
+      );
     });
+
+    dom.boardWinLayer.innerHTML = `
+      <svg class="win-overlay-svg${noAnim ? ' is-instant' : ''}" viewBox="0 0 ${boardW} ${boardH}" width="${boardW}" height="${boardH}" aria-hidden="true">
+        <g class="win-capsules-group">${capsuleParts.join('')}</g>
+      </svg>
+    `;
   }
 
   function launchConfetti() {
@@ -1307,7 +1524,7 @@
       '#ffffff'
     ];
 
-    const count = 42;
+    const count = 40;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
@@ -1348,51 +1565,19 @@
 
     discs.forEach((disc) => {
       const key = `${disc.dataset.row},${disc.dataset.col}`;
-      if (!winSet.has(key)) {
+      if (winSet.has(key)) {
+        disc.classList.add('is-winner');
+      } else {
         disc.classList.add('is-dimmed');
       }
     });
 
-    // Lift & glow each winning disc sequentially along the winning line(s)
-    const orderedCells = [];
-    const pushed = new Set();
-    winResult.winLines.forEach((line) => {
-      line.forEach((cell) => {
-        const key = `${cell.r},${cell.c}`;
-        if (!pushed.has(key)) {
-          pushed.add(key);
-          orderedCells.push(cell);
-        }
-      });
-    });
-
-    orderedCells.forEach((cell, idx) => {
-      const disc = dom.boardDiscsLayer.querySelector(
-        `.disc[data-row="${cell.r}"][data-col="${cell.c}"]`
-      );
-      if (!disc) return;
-      const delay = isReducedMotion() ? 0 : idx * 75;
-      setTimeout(() => {
-        disc.classList.add('is-winner');
-        if (!isReducedMotion()) {
-          disc.animate(
-            [
-              { transform: 'scale(1)' },
-              { transform: 'scale(1.14)' },
-              { transform: 'scale(1.06)' }
-            ],
-            { duration: 360, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'forwards' }
-          );
-        }
-      }, delay);
-    });
-
-    renderWinLines(winResult.winLines);
+    renderWinOverlay(winResult, { instant: false });
     launchConfetti();
     audio.playWin();
   }
 
-  /* ==================== HUD, TUG-OF-WAR & TURN BANNER ==================== */
+  /* ==================== 2. 5-STEP TUG-OF-WAR & HUD ==================== */
   function updateTurnBanner(message, toneClass) {
     const banner = dom.turnBanner;
     const apply = () => {
@@ -1413,11 +1598,44 @@
     }, 115);
   }
 
+  function updateTugOfWar() {
+    const step = Math.max(-5, Math.min(5, state.tugStep));
+    state.tugStep = step;
+
+    // 11 positions: -5 (0%) .. 0 (50%) .. +5 (100%)
+    const frac = (step + 5) / 10;
+    dom.tugFillP1.style.transform = `scaleX(${frac.toFixed(3)})`;
+    dom.tugFillP2.style.transform = `scaleX(${(1 - frac).toFixed(3)})`;
+
+    const trackW = dom.tugTrack.clientWidth || 160;
+    const offsetPx = (step / 5) * (trackW / 2);
+    dom.tugKnob.style.transform = `translate3d(${offsetPx.toFixed(1)}px, 0, 0)`;
+
+    dom.tugKnob.classList.toggle('is-center', step === 0);
+    dom.tugKnob.classList.toggle('is-p1', step < 0);
+    dom.tugKnob.classList.toggle('is-p2', step > 0);
+
+    // Hide the inner dot on the knob's current position
+    dom.tugDots.querySelectorAll('.tug-dot').forEach((dot) => {
+      const dotStep = Number(dot.dataset.step);
+      dot.classList.toggle('is-hidden', dotStep === step);
+    });
+
+    // Accessible position label
+    let ariaText = 'Tug of war, centre';
+    if (step < 0) {
+      ariaText = `Tug of war, step ${Math.abs(step)} of 5 toward ${playerLabel(1)}`;
+    } else if (step > 0) {
+      ariaText = `Tug of war, step ${step} of 5 toward ${playerLabel(2)}`;
+    }
+    dom.tugWrapper.setAttribute('aria-label', ariaText);
+  }
+
   function updateScoreHud() {
     dom.nameP1.textContent = playerShortName(1);
     dom.nameP2.textContent = playerShortName(2);
-    dom.scoreP1.textContent = String(state.scores[1]);
-    dom.scoreP2.textContent = String(state.scores[2]);
+    dom.scoreP1.textContent = `${state.scores[1]} pts`;
+    dom.scoreP2.textContent = `${state.scores[2]} pts`;
     dom.roundCounter.textContent = `Round ${state.round}`;
 
     const isHumanP2 = state.mode !== 'cpu';
@@ -1428,26 +1646,8 @@
     dom.badgeP1.classList.toggle('is-active', p1Active);
     dom.badgeP2.classList.toggle('is-active', p2Active);
 
-    // Tug-of-war ratio: smoothly shifts knob toward whoever leads
-    const s1 = state.scores[1];
-    const s2 = state.scores[2];
-    const total = s1 + s2;
-    let ratio = 0.5; // 0 = full P2, 0.5 = tie, 1 = full P1
-    if (total > 0) {
-      // Clamp between 0.14 and 0.86 so knob stays gracefully inside the track
-      const raw = s1 / total;
-      ratio = 0.14 + raw * 0.72;
-    }
+    updateTugOfWar();
 
-    dom.tugFillP1.style.transform = `scaleX(${ratio.toFixed(3)})`;
-    dom.tugFillP2.style.transform = `scaleX(${(1 - ratio).toFixed(3)})`;
-
-    const trackW = dom.tugTrack.clientWidth || 120;
-    const usableHalf = Math.max(0, trackW / 2 - 11);
-    const offsetPx = (ratio - 0.5) * 2 * usableHalf;
-    dom.tugKnob.style.transform = `translate3d(${offsetPx.toFixed(1)}px, 0, 0)`;
-
-    // Update meta pill
     const variantObj = VARIANTS[state.variant];
     if (state.mode === 'cpu') {
       dom.matchMetaText.textContent = `${variantObj.name} · ${DIFFICULTIES[state.difficulty].label}`;
@@ -1458,7 +1658,6 @@
       dom.matchMetaText.textContent = `${variantObj.name} · Room ${code}`;
     }
 
-    // Sidebar room badge & live stats
     const showRoom = state.mode === 'online' && Boolean(state.online.roomCode);
     dom.sidebarRoomBadge.hidden = !showRoom;
     if (showRoom) dom.sidebarRoomCode.textContent = state.online.roomCode;
@@ -1474,10 +1673,8 @@
       state.history.length > 0 &&
       !(state.mode === 'cpu' && state.history.length === 1 && state.history[0].player === 2);
 
-    const canHint = canHumanActNow();
-
     dom.btnUndo.disabled = !canUndo;
-    dom.btnHint.disabled = !canHint;
+    dom.btnHint.disabled = !canHumanActNow();
   }
 
   function refreshTurnCopy() {
@@ -1513,7 +1710,13 @@
     }
   }
 
-  function startMatch({ mode = state.mode, difficulty = state.difficulty, variant = state.variant, resetScores = false } = {}) {
+  function startMatch({
+    mode = state.mode,
+    difficulty = state.difficulty,
+    variant = state.variant,
+    resetScores = false,
+    resetTug = false
+  } = {}) {
     clearPendingTimers();
     state.mode = mode;
     state.difficulty = difficulty;
@@ -1529,13 +1732,12 @@
       state.round = 1;
       state.startingPlayer = 1;
     }
+    if (resetScores || resetTug) {
+      state.tugStep = 0;
+    }
 
     initRound();
     switchScreen('game');
-
-    if (persisted.settings.theme === 'neon') {
-      unlockAchievement('night_owl');
-    }
   }
 
   function initRound() {
@@ -1547,7 +1749,13 @@
     state.winCells = [];
     state.winLines = [];
     state.lastAwardedPoints = 0;
-    state.usedAssistThisRound = false;
+
+    state.roundStartTime = null;
+    state.lastRoundTimeMs = 0;
+    state.usedUndoThisRound = false;
+    state.usedHintThisRound = false;
+    state.cpuHadThreatThisRound = false;
+
     state.isAnimatingDrop = false;
     state.isAiThinking = false;
     state.currentPlayer = state.startingPlayer;
@@ -1591,12 +1799,15 @@
     }
 
     clearHint();
+    if (state.roundStartTime === null) {
+      state.roundStartTime = Date.now();
+    }
+
     state.isAnimatingDrop = true;
     const player = state.currentPlayer;
     state.board[row][col] = player;
     state.history.push({ r: row, c: col, player });
 
-    // Send move over PeerJS if local online player
     if (state.mode === 'online' && !fromRemote && state.online.conn && state.online.conn.open) {
       state.online.conn.send({ type: 'move', col });
     }
@@ -1610,7 +1821,6 @@
 
     state.isAnimatingDrop = false;
 
-    // Update full-column state on hitbox
     const colBtn = dom.boardColumnsLayer.querySelector(`.col-hitbox[data-col="${col}"]`);
     if (colBtn && getDropRow(state.board, col) === -1) {
       colBtn.classList.add('is-full');
@@ -1621,6 +1831,13 @@
     if (winResult) {
       handleRoundWin(player, winResult);
       return true;
+    }
+
+    // Track CPU 3-in-a-row threat with an open slot for Comeback achievement (#31)
+    if (state.mode === 'cpu' && player === 2 && !state.cpuHadThreatThisRound) {
+      if (hasThreeInRowWithOpenSlot(state.board, 2)) {
+        state.cpuHadThreatThisRound = true;
+      }
     }
 
     // Check Draw
@@ -1669,36 +1886,65 @@
     }, thinkDelay);
   }
 
+  function isHumanVictory(winner) {
+    if (state.mode === 'cpu') return winner === 1;
+    if (state.mode === 'online') return winner === state.online.localPlayer;
+    return true; // 2-player local mode: celebratory win state
+  }
+
   function handleRoundWin(winner, winResult) {
     state.status = 'won';
     state.winner = winner;
     state.winCells = winResult.winCells;
     state.winLines = winResult.winLines;
+    state.lastRoundTimeMs = state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0;
 
-    // Points = number of connected discs in the winning line(s)
+    // Points equal to discs connected in the winning line(s)
     const points = winResult.winCells.length;
     state.lastAwardedPoints = points;
     state.scores[winner] += points;
+
+    // 5-step tug-of-war: move exactly 1 step toward the winner, clamped [-5, +5]
+    const prevStep = state.tugStep;
+    if (winner === 1) {
+      state.tugStep = Math.max(-5, state.tugStep - 1);
+    } else {
+      state.tugStep = Math.min(5, state.tugStep + 1);
+    }
+    const reachedFullGauge = Math.abs(state.tugStep) === 5 && Math.abs(prevStep) < 5;
+
+    const playerWon = isHumanVictory(winner);
 
     updateScoreHud();
     updatePreviewDiscAppearance();
     setHoveredColumn(state.hoveredCol, false);
     updateDockButtons();
 
-    const bannerMsg =
-      state.mode === 'cpu'
-        ? winner === 1 ? `You connected ${points}!` : `Computer connected ${points}!`
-        : `${playerLabel(winner)} connected ${points}!`;
-    updateTurnBanner(bannerMsg, `is-p${winner}`);
+    // Top turn banner: "Well played" on win, "So close…" on loss
+    updateTurnBanner(playerWon ? 'Well played' : 'So close…', `is-p${winner}`);
 
     animateWinningSequence(winResult);
-    recordRoundStats({ outcome: 'win', winner, points, winResult });
 
-    // Brief ~300ms slow-motion savor beat after sequential lift & line draw
-    const resultDelay = isReducedMotion() ? 320 : 760;
+    recordRoundOutcome({
+      outcome: playerWon ? 'win' : 'loss',
+      winner,
+      points: playerWon ? points : 0,
+      connectedDiscs: points,
+      winResult,
+      durationMs: state.lastRoundTimeMs,
+      reachedFullGauge
+    });
+
+    // Show Game Over sheet ~1.7s after win so SVG rings & line finish drawing
+    const resultDelay = isReducedMotion() ? 420 : 1700;
     state.resultTimer = setTimeout(() => {
       state.resultTimer = null;
-      showResultSheet({ outcome: 'win', winner, points });
+      showResultSheet({
+        outcome: playerWon ? 'win' : 'loss',
+        winner,
+        points: playerWon ? points : 0,
+        durationMs: state.lastRoundTimeMs
+      });
     }, resultDelay);
   }
 
@@ -1706,71 +1952,109 @@
     state.status = 'draw';
     state.winner = null;
     state.lastAwardedPoints = 2;
+    state.lastRoundTimeMs = state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0;
     state.scores[1] += 2;
     state.scores[2] += 2;
 
+    // Tug-of-war does NOT move on a draw
     updateScoreHud();
     updatePreviewDiscAppearance();
     setHoveredColumn(state.hoveredCol, false);
     updateDockButtons();
-    updateTurnBanner("It's a tie — +2 points each!", 'is-draw');
+    updateTurnBanner("It's a draw — +2 pts each", 'is-draw');
     audio.playDraw();
 
-    recordRoundStats({ outcome: 'draw', winner: null, points: 2, winResult: null });
+    recordRoundOutcome({
+      outcome: 'draw',
+      winner: null,
+      points: 2,
+      connectedDiscs: 0,
+      winResult: null,
+      durationMs: state.lastRoundTimeMs,
+      reachedFullGauge: false
+    });
 
+    // Show Game Over sheet ~0.8s after draw
+    const resultDelay = isReducedMotion() ? 300 : 800;
     state.resultTimer = setTimeout(() => {
       state.resultTimer = null;
-      showResultSheet({ outcome: 'draw', winner: null, points: 2 });
-    }, isReducedMotion() ? 260 : 520);
+      showResultSheet({
+        outcome: 'draw',
+        winner: null,
+        points: 2,
+        durationMs: state.lastRoundTimeMs
+      });
+    }, resultDelay);
   }
 
-  function showResultSheet({ outcome, winner, points }) {
+  /* ==================== 3. RETRO GAME OVER SHEET ==================== */
+  function updateNotificationDots() {
+    const unlockedCount = Object.keys(persisted.achievements.unlocked).length;
+    const hasUnseenAch = unlockedCount > persisted.achievements.seenCount;
+    dom.dotStats.hidden = !state.justSetBestTime;
+    dom.dotAchievements.hidden = !hasUnseenAch;
+  }
+
+  function showResultSheet({ outcome, winner, points, durationMs }) {
+    dom.resultBanner.classList.remove('is-win', 'is-lose', 'is-draw');
+
     if (outcome === 'draw') {
-      dom.resultEmblem.style.background = 'linear-gradient(135deg, var(--p1-base) 50%, var(--p2-base) 50%)';
-      dom.resultEmblem.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg>`;
-      dom.resultTitle.textContent = 'Table Tied!';
-      dom.resultSubtitle.textContent = 'Every slot filled — 2 points each for a gritty battle.';
-      dom.resultPoints.textContent = '+2 each';
+      dom.resultBanner.classList.add('is-draw');
+      dom.resultBannerTitle.textContent = "IT'S A DRAW";
+      dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.draw);
+    } else if (state.mode === 'local') {
+      dom.resultBanner.classList.add('is-win');
+      dom.resultBannerTitle.textContent = winner === 1 ? 'PLAYER 1 WINS!' : 'PLAYER 2 WINS!';
+      dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
+    } else if (outcome === 'win') {
+      dom.resultBanner.classList.add('is-win');
+      dom.resultBannerTitle.textContent = 'YOU WIN!';
+      dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
     } else {
-      const isPlayerVictory =
-        (state.mode === 'cpu' && winner === 1) ||
-        (state.mode === 'online' && winner === state.online.localPlayer) ||
-        state.mode === 'local';
-
-      dom.resultEmblem.style.background =
-        winner === 1
-          ? 'radial-gradient(circle at 32% 28%, var(--p1-light), var(--p1-base) 55%, var(--p1-dark))'
-          : 'radial-gradient(circle at 32% 28%, var(--p2-light), var(--p2-base) 55%, var(--p2-dark))';
-      dom.resultEmblem.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="${winner === 1 ? 'var(--p1-ink)' : 'var(--p2-ink)'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/><path d="M8 22h8M12 15v7"/></svg>`;
-
-      if (state.mode === 'cpu') {
-        dom.resultTitle.textContent = winner === 1 ? 'You Won!' : 'Computer Wins';
-      } else if (state.mode === 'online') {
-        dom.resultTitle.textContent = isPlayerVictory ? 'You Won!' : 'Opponent Wins';
-      } else {
-        dom.resultTitle.textContent = `${playerLabel(winner)} Wins!`;
-      }
-
-      const moveCount = Math.ceil(state.history.length / 2);
-      const lineNote = state.winLines.length > 1 ? ` across ${state.winLines.length} lines` : '';
-      dom.resultSubtitle.textContent = `${points} discs connected${lineNote} in ${moveCount} moves.`;
-      dom.resultPoints.textContent = isPlayerVictory ? `+${points}` : '0';
+      dom.resultBanner.classList.add('is-lose');
+      dom.resultBannerTitle.textContent = 'YOU LOSE!';
+      dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.loss);
     }
 
-    dom.resultMatchScore.textContent = `${state.scores[1]} – ${state.scores[2]}`;
+    // Re-trigger subtle banner pop-in animation
+    dom.resultBannerTitle.style.animation = 'none';
+    void dom.resultBannerTitle.offsetWidth;
+    dom.resultBannerTitle.style.animation = '';
+
+    const moveCount = Math.ceil(state.history.length / 2);
+    const ptsLabel = outcome === 'draw' ? '+2 pts each' : points > 0 ? `+${points} pts` : '0 pts';
+    dom.resultDetail.textContent = `${ptsLabel} · ${moveCount} moves · ${formatDuration(durationMs)}`;
+
+    dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : 'Play again';
+
+    // Populate 3 dark-grey post-game rows
+    const agg = computeAggregateStats();
+    const bestScore = persisted.highScores.length > 0 ? persisted.highScores[0].points : 0;
+    const unlockedCount = Object.keys(persisted.achievements.unlocked).length;
+
+    dom.resultRowBest.textContent = `Best : ${bestScore}`;
+    dom.resultRowPoints.textContent = `Points : ${agg.totalPoints}`;
+    dom.resultRowAch.textContent = `Unlocked : ${unlockedCount}/${ACHIEVEMENTS.length}`;
+
+    updateNotificationDots();
     openSheet('sheet-result');
   }
 
   function startNextRound({ fromRemote = false } = {}) {
     closeSheet();
     state.round += 1;
-    // Alternate who opens each round for fairness
     state.startingPlayer = state.startingPlayer === 1 ? 2 : 1;
 
     if (state.mode === 'online' && !fromRemote && state.online.conn && state.online.conn.open) {
-      state.online.conn.send({ type: 'rematch', startingPlayer: state.startingPlayer, round: state.round });
+      state.online.conn.send({
+        type: 'rematch',
+        startingPlayer: state.startingPlayer,
+        round: state.round
+      });
+      showToast('Rematch started!');
     }
 
+    // Rematch KEEPS state.tugStep!
     initRound();
   }
 
@@ -1787,7 +2071,7 @@
     if (state.mode === 'cpu' && state.history.length === 1 && state.history[0].player === 2) return;
 
     clearHint();
-    state.usedAssistThisRound = true;
+    state.usedUndoThisRound = true;
 
     for (let i = 0; i < pops; i++) {
       const last = state.history.pop();
@@ -1811,7 +2095,7 @@
 
   function performHint() {
     if (!canHumanActNow()) return;
-    state.usedAssistThisRound = true;
+    state.usedHintThisRound = true;
     const bestCol = computeBestMove(state.board, state.currentPlayer, state.connect, 'hard');
     if (bestCol === -1) return;
 
@@ -1826,98 +2110,267 @@
     showToast(`Try column ${bestCol + 1}!`);
   }
 
-  /* ==================== STATS & ACHIEVEMENTS ==================== */
-  function unlockAchievement(id) {
-    if (persisted.achievements[id]) return;
-    const ach = ACHIEVEMENTS.find((a) => a.id === id);
-    if (!ach) return;
-    persisted.achievements[id] = Date.now();
-    savePersisted();
-    showToast(`Achievement unlocked: ${ach.title}!`, 3200);
+  /* ==================== 4 & 5. STATS, HIGH-SCORES & 33 ACHIEVEMENTS ==================== */
+  function unlockAchievement(id, newlyUnlockedList) {
+    if (persisted.achievements.unlocked[id]) return false;
+    const def = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!def) return false;
+    persisted.achievements.unlocked[id] = Date.now();
+    newlyUnlockedList.push(def);
+    return true;
   }
 
-  function recordRoundStats({ outcome, winner, points, winResult }) {
-    const s = persisted.stats;
-    s.played += 1;
+  function markAchievementsSeen() {
+    persisted.achievements.seenCount = Object.keys(persisted.achievements.unlocked).length;
+    savePersisted();
+  }
 
-    const humanPerspectivePlayer =
-      state.mode === 'online' ? state.online.localPlayer : 1;
+  function recordRoundOutcome({ outcome, winner, points, connectedDiscs, winResult, durationMs, reachedFullGauge }) {
+    const bucketKey = currentBucketKey();
+    const bucket = persisted.statsByBucket[bucketKey];
+    const prevOutcome = persisted.lastOutcome;
 
-    if (outcome === 'draw') {
-      s.draws += 1;
-      s.streak = 0;
-      s.totalPoints += 2;
-    } else if (state.mode === 'local' || winner === humanPerspectivePlayer) {
-      s.wins += 1;
-      s.streak += 1;
-      if (s.streak > s.bestStreak) s.bestStreak = s.streak;
-      s.totalPoints += points;
+    // Clear previous isNewBestTime flag across buckets until tested below
+    BUCKETS.forEach((b) => {
+      if (persisted.statsByBucket[b.key].lastGame) {
+        persisted.statsByBucket[b.key].lastGame.isNewBestTime = false;
+      }
+    });
+    state.justSetBestTime = false;
 
-      const movesByWinner = state.history.filter((m) => m.player === winner).length;
-      if (s.fastestWin === null || movesByWinner < s.fastestWin) {
-        s.fastestWin = movesByWinner;
+    bucket.games += 1;
+    bucket.totalTimeMs += durationMs;
+
+    let isNewBestTime = false;
+
+    if (outcome === 'win') {
+      bucket.won += 1;
+      bucket.points += points;
+      bucket.currentRun += 1;
+      if (bucket.currentRun > bucket.bestRun) {
+        bucket.bestRun = bucket.currentRun;
+      }
+      if (bucket.fastestWinMs === null || durationMs < bucket.fastestWinMs) {
+        bucket.fastestWinMs = durationMs;
+        isNewBestTime = true;
+        state.justSetBestTime = true;
       }
 
-      if (state.mode === 'cpu' && state.difficulty === 'expert') {
-        s.expertWins += 1;
-        unlockAchievement('giant_slayer');
+      // Record top 10 single-game high scores
+      if (points > 0) {
+        persisted.highScores.push({
+          points,
+          bucket: bucketKey,
+          date: Date.now()
+        });
+        persisted.highScores.sort((a, b) => (b.points - a.points) || (b.date - a.date));
+        persisted.highScores = persisted.highScores.slice(0, 10);
       }
-
-      // Check achievements
-      unlockAchievement('first_win');
-      if (movesByWinner <= 7) unlockAchievement('quick_win');
-      if (state.variant === 'grand') unlockAchievement('grand_master');
-      if (state.variant === 'quick') unlockAchievement('speed_runner');
-      if (points >= 5) unlockAchievement('five_alive');
-      if (winResult && winResult.winLines.length >= 2) unlockAchievement('double_line');
-      if (s.streak >= 3) unlockAchievement('hot_streak');
-      if (!state.usedAssistThisRound) unlockAchievement('clean_sweep');
+    } else if (outcome === 'draw') {
+      bucket.tied += 1;
+      bucket.points += 2;
+      bucket.currentRun = 0;
     } else {
-      s.losses += 1;
-      s.streak = 0;
+      bucket.lost += 1;
+      bucket.currentRun = 0;
     }
 
-    if (persisted.settings.theme === 'neon') {
-      unlockAchievement('night_owl');
+    bucket.lastGame = {
+      points: outcome === 'draw' ? 2 : points,
+      run: bucket.currentRun,
+      timeMs: durationMs,
+      isNewBestTime
+    };
+
+    persisted.lastOutcome = outcome;
+
+    // Evaluate all 33 achievements
+    const agg = computeAggregateStats();
+    const newlyUnlocked = [];
+    const ownMoves = winner ? state.history.filter((m) => m.player === winner).length : 0;
+
+    // Mode participation
+    if (state.mode === 'local') unlockAchievement('play_2p', newlyUnlocked);
+    if (state.mode === 'online') unlockAchievement('play_online', newlyUnlocked);
+
+    // Cumulative counters
+    if (agg.totalGames >= 10) unlockAchievement('play_10', newlyUnlocked);
+    if (agg.totalGames >= 100) unlockAchievement('play_100', newlyUnlocked);
+    if (agg.totalGames >= 500) unlockAchievement('play_500', newlyUnlocked);
+    if (agg.totalGames >= 1000) unlockAchievement('play_1000', newlyUnlocked);
+    if (agg.totalGames >= 5000) unlockAchievement('play_5000', newlyUnlocked);
+    if (agg.totalWins >= 25) unlockAchievement('win_25', newlyUnlocked);
+    if (agg.totalWins >= 100) unlockAchievement('win_100', newlyUnlocked);
+    if (agg.totalTimeMs >= 3600000) unlockAchievement('time_1h', newlyUnlocked);
+    if (agg.totalPoints >= 1000) unlockAchievement('points_1000', newlyUnlocked);
+    if (agg.totalTied >= 10) unlockAchievement('draws_10', newlyUnlocked);
+
+    // 100% tug-of-war gauge (either end!)
+    if (Math.abs(state.tugStep) === 5) {
+      const unlockedMagician = unlockAchievement('the_magician', newlyUnlocked);
+      if (!unlockedMagician && reachedFullGauge) {
+        enqueueSequentialToast('100% of the tug-of-war gauge!');
+      }
+    }
+
+    // Difficulty streaks
+    if (agg.bestRun.easy >= 10) unlockAchievement('streak_easy_10', newlyUnlocked);
+    if (agg.bestRun.medium >= 5) unlockAchievement('streak_med_5', newlyUnlocked);
+    if (agg.bestRun.medium >= 10) unlockAchievement('streak_med_10', newlyUnlocked);
+    if (agg.bestRun.hard >= 5) unlockAchievement('streak_hard_5', newlyUnlocked);
+    if (agg.bestRun.hard >= 10) unlockAchievement('streak_hard_10', newlyUnlocked);
+
+    // Win-specific achievements
+    if (outcome === 'win') {
+      if (state.mode === 'cpu') {
+        unlockAchievement('first_blood', newlyUnlocked);
+        if (state.difficulty === 'hard' || state.difficulty === 'expert') {
+          unlockAchievement('brain_trust', newlyUnlocked);
+        }
+        if (state.difficulty === 'expert' && !state.usedHintThisRound) {
+          unlockAchievement('grandmaster', newlyUnlocked);
+        }
+        if (state.cpuHadThreatThisRound) {
+          unlockAchievement('comeback', newlyUnlocked);
+        }
+      }
+
+      if (durationMs > 0 && durationMs < 30000) unlockAchievement('speedy_30s', newlyUnlocked);
+      if (durationMs > 0 && durationMs < 10000) unlockAchievement('fast_10s', newlyUnlocked);
+      if (ownMoves > 0 && ownMoves <= 8) unlockAchievement('moves_8', newlyUnlocked);
+
+      if (connectedDiscs >= 5) unlockAchievement('connect_5', newlyUnlocked);
+      if (connectedDiscs >= 6) unlockAchievement('connect_6', newlyUnlocked);
+      if (connectedDiscs >= 7) unlockAchievement('connect_7', newlyUnlocked);
+      if (connectedDiscs >= 8) unlockAchievement('connect_8', newlyUnlocked);
+      if (winResult && winResult.winLines.length >= 2) unlockAchievement('double_trouble', newlyUnlocked);
+
+      if (!state.usedUndoThisRound && !state.usedHintThisRound) {
+        unlockAchievement('no_help', newlyUnlocked);
+      }
+      if (prevOutcome === 'loss') {
+        unlockAchievement('bounce_back', newlyUnlocked);
+      }
+      if (state.variant === 'grand') {
+        unlockAchievement('go_big', newlyUnlocked);
+      }
     }
 
     savePersisted();
     renderSidebarStats();
+
+    // Queue achievement toasts sequentially (~1.4s apart)
+    newlyUnlocked.forEach((ach) => {
+      enqueueSequentialToast(`Achievement unlocked: ${ach.title}`);
+    });
   }
 
   function renderSidebarStats() {
-    const s = persisted.stats;
-    dom.sideStatWins.textContent = String(s.wins);
-    dom.sideStatStreak.textContent = String(s.streak);
-    dom.sideStatPoints.textContent = String(s.totalPoints);
+    const agg = computeAggregateStats();
+    dom.sideStatWins.textContent = String(agg.totalWins);
+    dom.sideStatStreak.textContent = String(agg.maxStreak);
+    dom.sideStatPoints.textContent = String(agg.totalPoints);
   }
 
   function renderStats() {
-    const s = persisted.stats;
-    const winrate = s.played > 0 ? Math.round((s.wins / s.played) * 100) : 0;
-    dom.statPlayed.textContent = String(s.played);
-    dom.statWinrate.textContent = `${winrate}%`;
-    dom.statStreak.textContent = String(s.streak);
-    dom.statBestStreak.textContent = String(s.bestStreak);
-    dom.statPoints.textContent = String(s.totalPoints);
-    dom.statFastest.textContent = s.fastestWin !== null ? `${s.fastestWin} moves` : '—';
-    dom.statWdl.textContent = `${s.wins} / ${s.draws} / ${s.losses}`;
-    dom.statExpertWins.textContent = String(s.expertWins);
+    const bucketDef = BUCKETS[state.statsBucketIndex] || BUCKETS[1];
+    const s = persisted.statsByBucket[bucketDef.key];
+
+    dom.statsBucketLabel.textContent = bucketDef.label;
+
+    // LAST GAME card
+    if (s.lastGame) {
+      dom.statLastPoints.textContent = String(s.lastGame.points);
+      dom.statLastRun.textContent = String(s.lastGame.run);
+      dom.statLastTime.textContent = formatDuration(s.lastGame.timeMs);
+    } else {
+      dom.statLastPoints.textContent = '—';
+      dom.statLastRun.textContent = '—';
+      dom.statLastTime.textContent = '—';
+    }
+
+    // YOUR STATS card
+    const winPct = s.games > 0 ? Math.round((s.won / s.games) * 100) : 0;
+    const avgMs = s.games > 0 ? s.totalTimeMs / s.games : null;
+
+    dom.statTotalPoints.textContent = String(s.points);
+    dom.statGamesPlayed.textContent = String(s.games);
+    dom.statGamesWon.textContent = String(s.won);
+    dom.statGamesTied.textContent = String(s.tied);
+    dom.statWinPct.textContent = `${winPct}%`;
+    dom.statBestRun.textContent = String(s.bestRun);
+    dom.statAvgTime.textContent = avgMs !== null ? formatDuration(avgMs) : '—';
+    dom.statMinWinTime.textContent = s.fastestWinMs !== null ? formatDuration(s.fastestWinMs) : '—';
+    dom.statTimePlayed.textContent = formatDuration(s.totalTimeMs);
+
+    const showNewBest = Boolean(s.lastGame && s.lastGame.isNewBestTime && s.fastestWinMs !== null);
+    dom.badgeNewBest.hidden = !showNewBest;
+    if (showNewBest) {
+      dom.badgeNewBest.style.animation = 'none';
+      void dom.badgeNewBest.offsetWidth;
+      dom.badgeNewBest.style.animation = '';
+    }
   }
 
   function renderAchievements() {
-    const unlockedCount = ACHIEVEMENTS.filter((a) => persisted.achievements[a.id]).length;
+    const agg = computeAggregateStats();
+    const unlockedMap = persisted.achievements.unlocked;
+    const unlockedCount = ACHIEVEMENTS.filter((a) => unlockedMap[a.id]).length;
     dom.achievementsProgress.textContent = `${unlockedCount} of ${ACHIEVEMENTS.length} unlocked`;
 
+    const lockSvg = `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2Zm-7-3a2 2 0 0 1 4 0v3h-4V7Z"/></svg>`;
+
     dom.achievementsList.innerHTML = ACHIEVEMENTS.map((ach) => {
-      const unlocked = Boolean(persisted.achievements[ach.id]);
-      return `
-        <li class="ach-item ${unlocked ? 'is-unlocked' : ''}">
-          <div class="ach-icon" aria-hidden="true">${ach.icon}</div>
-          <div class="ach-copy">
-            <strong>${ach.title}</strong>
-            <span>${ach.desc}</span>
+      const unlocked = Boolean(unlockedMap[ach.id]);
+      let progressHtml = '';
+
+      if (!unlocked && typeof ach.target === 'number' && typeof ach.progress === 'function') {
+        const current = Math.min(ach.target, Math.max(0, ach.progress(agg)));
+        const pct = Math.round((current / ach.target) * 100);
+        const suffix = ach.unit ? ` ${ach.unit}` : '';
+        progressHtml = `
+          <div class="retro-ach-progress">
+            <div class="retro-ach-bar" aria-hidden="true">
+              <div class="retro-ach-fill" style="width:${pct}%"></div>
+            </div>
+            <span class="retro-ach-count tabular">${current} / ${ach.target}${suffix}</span>
           </div>
+        `;
+      }
+
+      const medalClass = unlocked ? `retro-medal tone-${ach.tone}` : 'retro-medal';
+      const medalContent = unlocked ? ach.badge : lockSvg;
+
+      return `
+        <li class="retro-ach-row ${unlocked ? 'is-unlocked' : ''}">
+          <div class="${medalClass}" aria-hidden="true">${medalContent}</div>
+          <div class="retro-ach-body">
+            <strong class="retro-ach-name">${ach.title}</strong>
+            <span class="retro-ach-desc">${ach.desc}</span>
+            ${progressHtml}
+          </div>
+        </li>
+      `;
+    }).join('');
+  }
+
+  function renderHighScores() {
+    const scores = persisted.highScores;
+    if (!scores || scores.length === 0) {
+      dom.highscoreEmpty.hidden = false;
+      dom.highscoreList.innerHTML = '';
+      return;
+    }
+
+    dom.highscoreEmpty.hidden = true;
+    dom.highscoreList.innerHTML = scores.slice(0, 10).map((entry, idx) => {
+      const rank = idx + 1;
+      const rankClass = rank <= 3 ? `retro-hs-rank rank-${rank}` : 'retro-hs-rank';
+      return `
+        <li class="retro-hs-row">
+          <span class="${rankClass} tabular">${rank}</span>
+          <span class="retro-hs-mode">${bucketLabel(entry.bucket)}</span>
+          <strong class="retro-hs-points tabular">${entry.points} pts</strong>
         </li>
       `;
     }).join('');
@@ -1977,13 +2430,10 @@
       renderOnlineSheet();
 
       if (state.online.role === 'host') {
-        conn.send({
-          type: 'init',
-          variant: state.variant
-        });
+        conn.send({ type: 'init', variant: state.variant });
         showToast('Friend joined your table!');
         closeSheet();
-        startMatch({ mode: 'online', variant: state.variant, resetScores: true });
+        startMatch({ mode: 'online', variant: state.variant, resetScores: true, resetTug: true });
       }
     });
 
@@ -1993,7 +2443,7 @@
         const syncedVariant = VARIANTS[payload.variant] ? payload.variant : 'classic';
         showToast('Connected! Game on.');
         closeSheet();
-        startMatch({ mode: 'online', variant: syncedVariant, resetScores: true });
+        startMatch({ mode: 'online', variant: syncedVariant, resetScores: true, resetTug: true });
       } else if (payload.type === 'move' && typeof payload.col === 'number') {
         executeMove(payload.col, { fromRemote: true });
       } else if (payload.type === 'rematch') {
@@ -2005,7 +2455,7 @@
         }
         closeSheet();
         initRound();
-        showToast('Opponent started a rematch!');
+        showToast('Opponent accepted rematch!');
       }
     });
 
@@ -2165,7 +2615,6 @@
   }
 
   function bindEvents() {
-    // Generic sheet openers & closers
     document.addEventListener('click', (e) => {
       const openTrigger = e.target.closest('[data-open-sheet]');
       if (openTrigger) {
@@ -2184,7 +2633,6 @@
       closeSheet();
     });
 
-    // Theme pickers across title, sidebar, settings
     document.querySelectorAll('[data-theme-picker]').forEach((picker) => {
       picker.addEventListener('click', (e) => {
         const chip = e.target.closest('[data-theme-value]');
@@ -2193,7 +2641,7 @@
       });
     });
 
-    // Title setup controls
+    // Title setup
     dom.titleModeGroup.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-mode]');
       if (!btn) return;
@@ -2227,7 +2675,8 @@
           mode: state.mode,
           difficulty: state.difficulty,
           variant: state.variant,
-          resetScores: true
+          resetScores: true,
+          resetTug: true
         });
       }
     });
@@ -2259,7 +2708,6 @@
       previewAnim.isPointerOver = true;
       previewAnim.setTargetX(relX);
 
-      // Compute nearest column from pointer X
       const { w } = boardSvgDimensions();
       const svgX = (relX / rect.width) * w;
       const col = Math.floor((svgX - PAD_UNIT) / CELL_UNIT);
@@ -2318,8 +2766,9 @@
       audio.playTap();
       state.scores = { 1: 0, 2: 0 };
       state.round = 1;
+      state.tugStep = 0;
       updateScoreHud();
-      showToast('Match scores cleared.');
+      showToast('Match scores & tug bar reset.');
     });
 
     dom.btnSheetStart.addEventListener('click', () => {
@@ -2329,28 +2778,50 @@
         state.variant = sheetDraft.variant;
         openSheet('sheet-online');
       } else {
-        const changedSetup =
-          sheetDraft.mode !== state.mode ||
-          sheetDraft.variant !== state.variant ||
-          sheetDraft.difficulty !== state.difficulty;
+        // Starting a new match from the menu resets the tug-of-war bar to centre
         startMatch({
           mode: sheetDraft.mode,
           difficulty: sheetDraft.difficulty,
           variant: sheetDraft.variant,
-          resetScores: changedSetup
+          resetScores: true,
+          resetTug: true
         });
       }
     });
 
-    // Result sheet
-    dom.btnResultPeek.addEventListener('click', () => {
-      audio.playTap();
-      closeSheet();
-    });
-
+    // Game Over Play Again / Ask for rematch
     dom.btnResultRematch.addEventListener('click', () => {
       audio.playTap();
       startNextRound();
+    });
+
+    // Statistics bucket selector arrows
+    dom.btnStatsPrev.addEventListener('click', () => {
+      audio.playTap();
+      state.statsBucketIndex = (state.statsBucketIndex - 1 + BUCKETS.length) % BUCKETS.length;
+      renderStats();
+    });
+
+    dom.btnStatsNext.addEventListener('click', () => {
+      audio.playTap();
+      state.statsBucketIndex = (state.statsBucketIndex + 1) % BUCKETS.length;
+      renderStats();
+    });
+
+    // Reset all saved stats/achievements/high-scores
+    dom.btnResetStats.addEventListener('click', () => {
+      audio.playTap();
+      const fresh = defaultPersisted();
+      persisted.statsByBucket = fresh.statsByBucket;
+      persisted.highScores = [];
+      persisted.achievements = fresh.achievements;
+      persisted.lastOutcome = null;
+      state.justSetBestTime = false;
+      savePersisted();
+      renderStats();
+      renderSidebarStats();
+      updateNotificationDots();
+      showToast('All saved stats, scores & achievements reset.');
     });
 
     // Settings toggles
@@ -2375,19 +2846,7 @@
       audio.playTap();
     });
 
-    // Stats reset
-    dom.btnResetStats.addEventListener('click', () => {
-      audio.playTap();
-      const fresh = defaultPersisted();
-      persisted.stats = fresh.stats;
-      persisted.achievements = {};
-      savePersisted();
-      renderStats();
-      renderSidebarStats();
-      showToast('Statistics and achievements reset.');
-    });
-
-    // Online sheet handlers
+    // Online handlers
     dom.btnOnlineHost.addEventListener('click', () => {
       audio.playTap();
       hostOnlineTable();
@@ -2511,7 +2970,7 @@
     const header = [
       `Stack Four | Screen: ${state.screen} | Mode: ${state.mode}${state.mode === 'cpu' ? ` (${state.difficulty})` : ''}`,
       `Variant: ${v.name} (${state.cols}x${state.rows}, connect ${state.connect}) | Theme: ${persisted.settings.theme} | ColorBlind: ${persisted.settings.colorblind}`,
-      `Status: ${state.status} | Round: ${state.round} | Turn: P${state.currentPlayer} | Scores: P1=${state.scores[1]} P2=${state.scores[2]}`
+      `Status: ${state.status} | Round: ${state.round} | Turn: P${state.currentPlayer} | Scores: P1=${state.scores[1]} P2=${state.scores[2]} | TugStep: ${state.tugStep}`
     ];
 
     if (state.winner) {

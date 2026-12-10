@@ -7,10 +7,10 @@
   <meta name="description" content="Stack Four — A tactile tabletop Connect Four game with AI, Pass &amp; Play, and online room codes.">
   <title>Stack Four — Tabletop Arcade</title>
 
-  <!-- Fonts: Baloo 2 (Display) & Plus Jakarta Sans (UI/Body) -->
+  <!-- Fonts: Baloo 2 + Plus Jakarta Sans (Main Game), Passion One + Roboto Slab (Retro Sheets) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Passion+One:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Roboto+Slab:wght@500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="style.css">
 </head>
@@ -247,9 +247,9 @@
             </div>
           </header>
 
-          <!-- Tug-of-War Score Bar -->
-          <section class="score-hud" aria-label="Match Score">
-            <!-- Player 1 Badge -->
+          <!-- Tug-of-War Score Bar (5 steps each side + centre) -->
+          <section class="score-hud" aria-label="Match Score and Tug of War">
+            <!-- Player 1 Compact Vertical Chip -->
             <div class="player-badge player-badge-1 is-active" id="badge-p1">
               <div class="avatar-ring" aria-hidden="true">
                 <svg class="avatar-svg" viewBox="0 0 40 40" width="36" height="36">
@@ -261,31 +261,37 @@
                   <svg viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>
                 </span>
               </div>
-              <div class="player-info">
+              <div class="player-meta">
                 <span class="player-name" id="name-p1">You</span>
                 <span class="player-score tabular" id="score-p1">0</span>
               </div>
             </div>
 
-            <!-- Tug-of-War Track -->
-            <div class="tug-wrapper" aria-label="Score balance">
+            <!-- 11-Position Tug-of-War Track (Avatars = Step 5 each side, 9 inner dots) -->
+            <div class="tug-wrapper" id="tug-wrapper" role="img" aria-label="Tug of war, centre">
               <div class="tug-track" id="tug-track">
                 <div class="tug-fill-p1" id="tug-fill-p1"></div>
                 <div class="tug-fill-p2" id="tug-fill-p2"></div>
-                <div class="tug-center-notch" aria-hidden="true"></div>
-                <div class="tug-knob" id="tug-knob" aria-hidden="true">
+                <div class="tug-dots" id="tug-dots" aria-hidden="true">
+                  <span class="tug-dot" data-step="-4"></span>
+                  <span class="tug-dot" data-step="-3"></span>
+                  <span class="tug-dot" data-step="-2"></span>
+                  <span class="tug-dot" data-step="-1"></span>
+                  <span class="tug-dot tug-dot-center" data-step="0"></span>
+                  <span class="tug-dot" data-step="1"></span>
+                  <span class="tug-dot" data-step="2"></span>
+                  <span class="tug-dot" data-step="3"></span>
+                  <span class="tug-dot" data-step="4"></span>
+                </div>
+                <div class="tug-knob is-center" id="tug-knob" aria-hidden="true">
                   <span class="tug-knob-gloss"></span>
                 </div>
               </div>
               <div class="tug-round-label tabular" id="round-counter">Round 1</div>
             </div>
 
-            <!-- Player 2 / AI Badge -->
+            <!-- Player 2 / AI Compact Vertical Chip -->
             <div class="player-badge player-badge-2" id="badge-p2">
-              <div class="player-info player-info-right">
-                <span class="player-name" id="name-p2">Bot</span>
-                <span class="player-score tabular" id="score-p2">0</span>
-              </div>
               <div class="avatar-ring" aria-hidden="true">
                 <!-- Robot icon for CPU, Person icon for 2P/Online -->
                 <svg class="avatar-svg avatar-cpu" viewBox="0 0 40 40" width="36" height="36">
@@ -305,6 +311,10 @@
                 <span class="avatar-cb-badge" aria-hidden="true">
                   <svg viewBox="0 0 16 16" width="12" height="12"><path d="M8 2.2 13.8 8 8 13.8 2.2 8Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
                 </span>
+              </div>
+              <div class="player-meta">
+                <span class="player-name" id="name-p2">Bot</span>
+                <span class="player-score tabular" id="score-p2">0</span>
               </div>
             </div>
           </section>
@@ -450,10 +460,11 @@
           <div class="sidebar-card">
             <h2 class="sidebar-heading">Quick Links</h2>
             <div class="sidebar-menu-list">
+              <button type="button" class="sidebar-link" data-open-sheet="sheet-highscore">High-Score</button>
               <button type="button" class="sidebar-link" data-open-sheet="sheet-stats">Statistics</button>
               <button type="button" class="sidebar-link" data-open-sheet="sheet-achievements">Achievements</button>
               <button type="button" class="sidebar-link" data-open-sheet="sheet-settings">Settings</button>
-              <button type="button" class="sidebar-link" data-open-sheet="sheet-help">How to Play</button>
+              <button type="button" class="sidebar-link sidebar-link-full" data-open-sheet="sheet-help">How to Play</button>
             </div>
           </div>
 
@@ -491,6 +502,10 @@
       <button type="button" class="menu-item" data-open-sheet="sheet-online">
         <span class="menu-item-title">Online Room</span>
         <span class="menu-item-sub">Host or join a friend with a 5-character code</span>
+      </button>
+      <button type="button" class="menu-item" data-open-sheet="sheet-highscore">
+        <span class="menu-item-title">High-Score</span>
+        <span class="menu-item-sub">Your top 10 single-game scores</span>
       </button>
       <button type="button" class="menu-item" data-open-sheet="sheet-stats">
         <span class="menu-item-title">Statistics</span>
@@ -575,96 +590,201 @@
     </div>
   </section>
 
-  <!-- 3. RESULT SHEET -->
-  <section id="sheet-result" class="bottom-sheet sheet-result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
-    <div class="sheet-handle" aria-hidden="true"><span></span></div>
-    <div class="result-hero">
-      <div class="result-emblem" id="result-emblem" aria-hidden="true"></div>
-      <h2 id="result-title" class="result-title">Victory!</h2>
-      <p id="result-subtitle" class="result-subtitle">4 discs lined up in 11 moves.</p>
+  <!-- 3. GAME OVER RETRO SHEET -->
+  <section id="sheet-result" class="bottom-sheet retro-sheet retro-gameover" role="dialog" aria-modal="true" aria-labelledby="result-banner-title" hidden>
+    <div class="retro-banner is-win" id="result-banner">
+      <h2 id="result-banner-title" class="retro-banner-title">YOU WIN!</h2>
+      <button type="button" class="retro-close-btn" data-close-sheet aria-label="Close and view board">✕</button>
     </div>
-    <div class="result-score-pill">
-      <div class="result-stat">
-        <span class="result-stat-lbl">Points Awarded</span>
-        <strong class="result-stat-val tabular" id="result-points">+4</strong>
-      </div>
-      <div class="result-stat-divider" aria-hidden="true"></div>
-      <div class="result-stat">
-        <span class="result-stat-lbl">Match Score</span>
-        <strong class="result-stat-val tabular" id="result-match-score">4 – 0</strong>
-      </div>
+
+    <div class="retro-body retro-gameover-body">
+      <p id="result-quote" class="retro-quote">Brilliant. You read the board perfectly.</p>
+      <p id="result-detail" class="retro-detail tabular">+4 pts · 6 moves · 18"</p>
+      <button type="button" id="btn-result-rematch" class="retro-gold-btn">Play again</button>
     </div>
-    <div class="sheet-actions">
-      <button type="button" class="btn btn-secondary" id="btn-result-peek">View Board</button>
-      <button type="button" class="btn btn-primary" id="btn-result-rematch">Play Again</button>
+
+    <div class="retro-menu-rows" aria-label="Post-game shortcuts">
+      <button type="button" class="retro-menu-row retro-row-1" data-open-sheet="sheet-highscore">
+        <span class="retro-row-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+            <path d="M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5Zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1Z"/>
+          </svg>
+        </span>
+        <span class="retro-row-text">
+          <strong class="retro-row-title">HIGH-SCORE</strong>
+          <span class="retro-row-sub tabular" id="result-row-best">Best : 0</span>
+        </span>
+      </button>
+
+      <button type="button" class="retro-menu-row retro-row-2" data-open-sheet="sheet-stats">
+        <span class="retro-row-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+            <rect x="3" y="12" width="4.5" height="9" rx="1.2"/>
+            <rect x="9.75" y="4" width="4.5" height="17" rx="1.2"/>
+            <rect x="16.5" y="8" width="4.5" height="13" rx="1.2"/>
+          </svg>
+        </span>
+        <span class="retro-row-text">
+          <strong class="retro-row-title">STATISTICS</strong>
+          <span class="retro-row-sub tabular" id="result-row-points">Points : 0</span>
+        </span>
+        <span id="dot-stats" class="retro-notif-dot" hidden aria-label="New best victory time"></span>
+      </button>
+
+      <button type="button" class="retro-menu-row retro-row-3" data-open-sheet="sheet-achievements">
+        <span class="retro-row-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+            <path d="M12 2a7 7 0 0 1 7 7c0 2.53-1.35 4.75-3.37 5.97L17 22l-5-2.6L7 22l1.37-7.03A7 7 0 0 1 12 2Zm0 3.2-1.18 2.4-2.64.38 1.91 1.86-.45 2.63L12 11.23l2.36 1.24-.45-2.63 1.91-1.86-2.64-.38L12 5.2Z"/>
+          </svg>
+        </span>
+        <span class="retro-row-text">
+          <strong class="retro-row-title">ACHIEVEMENTS</strong>
+          <span class="retro-row-sub tabular" id="result-row-ach">Unlocked : 0/33</span>
+        </span>
+        <span id="dot-achievements" class="retro-notif-dot" hidden aria-label="New achievements unlocked"></span>
+      </button>
     </div>
   </section>
 
-  <!-- 4. STATS SHEET -->
-  <section id="sheet-stats" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="stats-title" hidden>
-    <div class="sheet-handle" aria-hidden="true"><span></span></div>
-    <div class="sheet-header">
-      <h2 id="stats-title" class="sheet-title">Statistics</h2>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
-    </div>
-    <div class="sheet-body sheet-stack">
-      <div class="stats-grid" id="stats-grid">
-        <div class="stat-tile">
-          <span class="stat-value tabular" id="stat-played">0</span>
-          <span class="stat-label">Played</span>
+  <!-- 4. STATISTICS RETRO SHEET -->
+  <section id="sheet-stats" class="bottom-sheet retro-sheet" role="dialog" aria-modal="true" aria-labelledby="stats-title" hidden>
+    <header class="retro-header">
+      <div class="retro-header-left">
+        <span class="retro-header-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <rect x="3" y="12" width="4.5" height="9" rx="1.2"/>
+            <rect x="9.75" y="4" width="4.5" height="17" rx="1.2"/>
+            <rect x="16.5" y="8" width="4.5" height="13" rx="1.2"/>
+          </svg>
+        </span>
+        <h2 id="stats-title" class="retro-header-title">STATISTICS</h2>
+      </div>
+      <button type="button" class="retro-close-btn" data-close-sheet aria-label="Close">✕</button>
+    </header>
+
+    <div class="retro-body retro-scroll-body">
+      <!-- Mode Bucket Selector -->
+      <div class="retro-selector" aria-label="Statistics mode filter">
+        <button type="button" id="btn-stats-prev" class="retro-arrow-btn" aria-label="Previous mode">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+        </button>
+        <span id="stats-bucket-label" class="retro-selector-label">MEDIUM</span>
+        <button type="button" id="btn-stats-next" class="retro-arrow-btn" aria-label="Next mode">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- LAST GAME Card -->
+      <div class="retro-card">
+        <h3 class="retro-card-title">LAST GAME</h3>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Points</span>
+          <strong class="retro-stat-value tabular" id="stat-last-points">—</strong>
         </div>
-        <div class="stat-tile">
-          <span class="stat-value tabular" id="stat-winrate">0%</span>
-          <span class="stat-label">Win Rate</span>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Victories in a row</span>
+          <strong class="retro-stat-value tabular" id="stat-last-run">—</strong>
         </div>
-        <div class="stat-tile">
-          <span class="stat-value tabular" id="stat-streak">0</span>
-          <span class="stat-label">Streak</span>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-value tabular" id="stat-best-streak">0</span>
-          <span class="stat-label">Best Streak</span>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-value tabular" id="stat-points">0</span>
-          <span class="stat-label">Total Points</span>
-        </div>
-        <div class="stat-tile">
-          <span class="stat-value tabular" id="stat-fastest">—</span>
-          <span class="stat-label">Fastest Win</span>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Time</span>
+          <strong class="retro-stat-value tabular" id="stat-last-time">—</strong>
         </div>
       </div>
 
-      <div class="stats-breakdown">
-        <div class="breakdown-row">
-          <span>Wins / Draws / Losses</span>
-          <strong class="tabular" id="stat-wdl">0 / 0 / 0</strong>
+      <!-- YOUR STATS Card -->
+      <div class="retro-card">
+        <h3 class="retro-card-title">YOUR STATS</h3>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Points</span>
+          <strong class="retro-stat-value tabular" id="stat-total-points">0</strong>
         </div>
-        <div class="breakdown-row">
-          <span>Expert AI Wins</span>
-          <strong class="tabular" id="stat-expert-wins">0</strong>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Games Played</span>
+          <strong class="retro-stat-value tabular" id="stat-games-played">0</strong>
+        </div>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Games Won</span>
+          <strong class="retro-stat-value tabular" id="stat-games-won">0</strong>
+        </div>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Games Tied</span>
+          <strong class="retro-stat-value tabular" id="stat-games-tied">0</strong>
+        </div>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Win Percentage</span>
+          <strong class="retro-stat-value tabular" id="stat-win-pct">0%</strong>
+        </div>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Max win in a row</span>
+          <strong class="retro-stat-value tabular" id="stat-best-run">0</strong>
+        </div>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Average Match Time</span>
+          <strong class="retro-stat-value tabular" id="stat-avg-time">—</strong>
+        </div>
+        <div class="retro-stat-row retro-stat-row-best">
+          <span class="retro-stat-label">Min Victory Time</span>
+          <span class="retro-best-wrap">
+            <span id="badge-new-best" class="new-best-badge" hidden>NEW<br>BEST</span>
+            <strong class="retro-stat-value tabular" id="stat-min-win-time">—</strong>
+          </span>
+        </div>
+        <div class="retro-stat-row">
+          <span class="retro-stat-label">Time Played</span>
+          <strong class="retro-stat-value tabular" id="stat-time-played">0"</strong>
         </div>
       </div>
 
-      <div class="sheet-actions">
-        <button type="button" class="btn btn-danger-ghost" id="btn-reset-stats">Reset All Stats</button>
-        <button type="button" class="btn btn-secondary" data-close-sheet>Done</button>
+      <div class="retro-footer-actions">
+        <button type="button" class="retro-reset-btn" id="btn-reset-stats">Reset All Saved Data</button>
       </div>
     </div>
   </section>
 
-  <!-- 5. ACHIEVEMENTS SHEET -->
-  <section id="sheet-achievements" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="achievements-title" hidden>
-    <div class="sheet-handle" aria-hidden="true"><span></span></div>
-    <div class="sheet-header">
-      <div>
-        <h2 id="achievements-title" class="sheet-title">Achievements</h2>
-        <p class="sheet-subtitle tabular" id="achievements-progress">0 of 10 unlocked</p>
+  <!-- 5. ACHIEVEMENTS RETRO SHEET -->
+  <section id="sheet-achievements" class="bottom-sheet retro-sheet" role="dialog" aria-modal="true" aria-labelledby="achievements-title" hidden>
+    <header class="retro-header">
+      <div class="retro-header-left">
+        <span class="retro-header-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <path d="M12 2a7 7 0 0 1 7 7c0 2.53-1.35 4.75-3.37 5.97L17 22l-5-2.6L7 22l1.37-7.03A7 7 0 0 1 12 2Zm0 3.2-1.18 2.4-2.64.38 1.91 1.86-.45 2.63L12 11.23l2.36 1.24-.45-2.63 1.91-1.86-2.64-.38L12 5.2Z"/>
+          </svg>
+        </span>
+        <div>
+          <h2 id="achievements-title" class="retro-header-title">ACHIEVEMENTS</h2>
+          <p class="retro-header-sub tabular" id="achievements-progress">0 of 33 unlocked</p>
+        </div>
       </div>
-      <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
+      <button type="button" class="retro-close-btn" data-close-sheet aria-label="Close">✕</button>
+    </header>
+    <div class="retro-body retro-scroll-body">
+      <ul class="retro-ach-list" id="achievements-list"></ul>
     </div>
-    <div class="sheet-body">
-      <ul class="achievements-list" id="achievements-list"></ul>
+  </section>
+
+  <!-- 5B. HIGH-SCORE RETRO SHEET -->
+  <section id="sheet-highscore" class="bottom-sheet retro-sheet" role="dialog" aria-modal="true" aria-labelledby="highscore-title" hidden>
+    <header class="retro-header">
+      <div class="retro-header-left">
+        <span class="retro-header-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+            <path d="M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5Zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1Z"/>
+          </svg>
+        </span>
+        <h2 id="highscore-title" class="retro-header-title">HIGH-SCORE</h2>
+      </div>
+      <button type="button" class="retro-close-btn" data-close-sheet aria-label="Close">✕</button>
+    </header>
+    <div class="retro-body retro-scroll-body">
+      <div class="retro-card">
+        <h3 class="retro-card-title">YOUR BEST GAMES</h3>
+        <p id="highscore-empty" class="retro-empty">Win a match to set your first high score.</p>
+        <ol id="highscore-list" class="retro-hs-list"></ol>
+      </div>
     </div>
   </section>
 
