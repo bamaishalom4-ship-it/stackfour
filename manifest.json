@@ -2,11 +2,11 @@
   "id": "./",
   "name": "Stack Four",
   "short_name": "Stack Four",
-  "description": "Tactile tabletop Connect Four with 4 AI levels, 2-Player Pass & Play, 5-character online rooms, and offline play.",
+  "description": "Tactile tabletop Connect Four with 4 AI levels, Daily Puzzles, 2-Player Pass & Play, 5-character online rooms, and offline play.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#1d1815",
   "theme_color": "#1d1815",
   "categories": ["games", "board", "puzzle", "entertainment"],
@@ -28,6 +28,29 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Vs Computer",
+      "short_name": "Vs CPU",
+      "description": "Start a solo match against the computer",
+      "url": "./?action=cpu",
+      "icons": [{ "src": "./icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Daily puzzle",
+      "short_name": "Daily",
+      "description": "Solve today's seeded tactical puzzle",
+      "url": "./?action=daily",
+      "icons": [{ "src": "./icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Two players",
+      "short_name": "2 Players",
+      "description": "Play Pass & Play on one device",
+      "url": "./?action=local",
+      "icons": [{ "src": "./icon-192.png?v=2", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

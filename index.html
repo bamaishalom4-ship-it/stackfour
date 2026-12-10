@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="classic" data-colorblind="false">
+<html lang="en" data-theme="classic" data-colorblind="false" data-high-contrast="false">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -8,8 +8,22 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stack Four">
-  <meta name="description" content="Stack Four — A tactile tabletop Connect Four game with AI, Pass &amp; Play, and online room codes.">
+  <meta name="description" content="Stack Four — A tactile tabletop Connect Four game with 4 AI levels, Daily Puzzles, 2-Player Pass &amp; Play, online room codes, and offline PWA play.">
   <title>Stack Four — Tabletop Arcade</title>
+
+  <!-- Canonical, Open Graph & Twitter Card -->
+  <link rel="canonical" href="https://stack-four.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Stack Four — Tabletop Arcade">
+  <meta property="og:description" content="Drop, line up, and claim the table. Play Solo AI, Daily Puzzles, 2-Player Pass &amp; Play, or live online rooms—free and offline-ready.">
+  <meta property="og:url" content="https://stack-four.vercel.app/">
+  <meta property="og:image" content="https://stack-four.vercel.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Stack Four — Tabletop Arcade">
+  <meta name="twitter:description" content="Tactile tabletop Connect Four with 4 AI levels, Daily Puzzles, Replay Review, and offline PWA support.">
+  <meta name="twitter:image" content="https://stack-four.vercel.app/og-image.png">
 
   <!-- PWA Manifest & App Icons -->
   <link rel="manifest" href="./manifest.json">
@@ -21,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Passion+One:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Roboto+Slab:wght@500;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <!-- Warm Tabletop Ambient Surface -->
@@ -31,7 +45,7 @@
     <div class="table-vignette"></div>
   </div>
 
-  <!-- Live Toast Notification Region -->
+  <!-- Live Toast Notification Region (only outside result sheet) -->
   <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Confetti Layer (GPU transform/opacity particles) -->
@@ -43,61 +57,81 @@
     <!-- ==================== TITLE SCREEN ==================== -->
     <main id="screen-title" class="screen screen-title is-active" aria-label="Stack Four Home">
       <div class="title-inner">
+        <!-- Cleaned Top Row: Logo + Sound Toggle Only -->
         <header class="title-header">
-          <div class="title-top-actions">
-            <button type="button" class="icon-pill" data-open-sheet="sheet-stats" aria-label="Statistics">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 20V10M12 20V4M6 20v-6"/>
+          <div class="title-top-row">
+            <div class="brand-lockup">
+              <div class="brand-logo">
+                <img src="./icon-192.png?v=2" alt="Stack Four logo" class="brand-logo-img" width="56" height="56">
+              </div>
+              <div class="brand-text">
+                <h1 class="wordmark">Stack Four</h1>
+                <p class="wordmark-tagline">Drop, line up, and claim the table.</p>
+              </div>
+            </div>
+
+            <button type="button" id="btn-title-sound" class="icon-pill icon-only" aria-label="Toggle Sound" aria-pressed="true">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
               </svg>
-              <span>Stats</span>
-            </button>
-            <button type="button" class="icon-pill" data-open-sheet="sheet-achievements" aria-label="Achievements">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
-                <path d="M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
-                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
-              </svg>
-              <span>Awards</span>
-            </button>
-            <button type="button" class="icon-pill icon-only" data-open-sheet="sheet-help" aria-label="How to Play">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10"/>
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-                <path d="M12 17h.01"/>
-              </svg>
-            </button>
-            <button type="button" class="icon-pill icon-only" data-open-sheet="sheet-settings" aria-label="Settings">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="3"/>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="23" y1="9" x2="17" y2="15"/>
+                <line x1="17" y1="9" x2="23" y2="15"/>
               </svg>
             </button>
           </div>
 
-          <!-- Brand Wordmark + Stack Four App Logo -->
-          <div class="brand-lockup">
-            <div class="brand-logo">
-              <img src="./icon-192.png?v=2" alt="Stack Four logo" class="brand-logo-img" width="60" height="60">
-            </div>
-            <div class="brand-text">
-              <h1 class="wordmark">Stack Four</h1>
-              <p class="wordmark-tagline">Drop, line up, and claim the table.</p>
-            </div>
-          </div>
-
-          <!-- Dismissible PWA Install Banner (Android/Desktop native prompt or iOS Safari guide) -->
+          <!-- Dismissible PWA Install Banner (shown only after first win, remembers Not now) -->
           <div id="pwa-install-banner" class="pwa-install-banner" role="region" aria-label="Install Stack Four" hidden>
-            <img src="./icon-192.png?v=2" alt="" class="pwa-banner-icon" width="40" height="40" aria-hidden="true">
+            <img src="./icon-192.png?v=2" alt="" class="pwa-banner-icon" width="38" height="38" aria-hidden="true">
             <div class="pwa-banner-copy">
               <strong class="pwa-banner-title">Install Stack Four</strong>
               <span id="pwa-banner-sub" class="pwa-banner-sub">Play full-screen &amp; offline from your home screen.</span>
             </div>
             <div class="pwa-banner-actions">
               <button type="button" id="btn-pwa-install" class="pwa-install-btn">Install</button>
-              <button type="button" id="btn-pwa-dismiss" class="pwa-dismiss-btn" aria-label="Dismiss install banner">✕</button>
+              <button type="button" id="btn-pwa-dismiss" class="pwa-notnow-btn">Not now</button>
             </div>
           </div>
         </header>
+
+        <!-- Resume & Quick Start Shortcuts -->
+        <div class="quick-return-stack" id="quick-return-stack">
+          <button type="button" id="btn-resume-game" class="quick-action-btn is-resume" hidden>
+            <span class="qa-badge">RESUME</span>
+            <span class="qa-text" id="resume-game-label">Resume game</span>
+          </button>
+
+          <button type="button" id="btn-quick-start" class="quick-action-btn is-continue" hidden>
+            <span class="qa-text" id="quick-start-label">Continue as: Vs Computer, Medium, Classic</span>
+          </button>
+        </div>
+
+        <!-- Daily Puzzle Tile -->
+        <button type="button" id="btn-daily-puzzle" class="daily-tile" aria-label="Play Today's Daily Puzzle">
+          <div class="daily-tile-left">
+            <span class="daily-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="3"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+                <circle cx="12" cy="15.5" r="2.2" fill="currentColor"/>
+              </svg>
+            </span>
+            <div class="daily-copy">
+              <strong>Daily Puzzle</strong>
+              <span id="daily-tile-sub">Find the winning sequence in 2–3 moves</span>
+            </div>
+          </div>
+          <div class="daily-tile-right">
+            <span class="daily-status-pill tabular" id="daily-status-pill">Play</span>
+            <span class="daily-streak-text tabular" id="daily-streak-text">Streak: 0</span>
+          </div>
+        </button>
 
         <!-- Mode & Variant Setup Card -->
         <section class="setup-card" aria-label="Game Setup">
@@ -153,6 +187,16 @@
             </div>
           </div>
 
+          <!-- Match Length -->
+          <div class="setup-group">
+            <span class="setup-label">Match Length</span>
+            <div class="pill-row pill-row-3" role="radiogroup" aria-label="Match length" id="title-matchlen-pills">
+              <button type="button" class="choice-pill is-selected" data-matchlen="1" role="radio" aria-checked="true">Single game</button>
+              <button type="button" class="choice-pill" data-matchlen="3" role="radio" aria-checked="false">Best of 3</button>
+              <button type="button" class="choice-pill" data-matchlen="5" role="radio" aria-checked="false">Best of 5</button>
+            </div>
+          </div>
+
           <!-- Primary CTA -->
           <div class="setup-cta-row">
             <button type="button" id="btn-start-play" class="btn btn-primary btn-lg">
@@ -163,6 +207,39 @@
             </button>
           </div>
         </section>
+
+        <!-- Utility Icon Row Below Play Now (Stats, Awards, Help, Settings) -->
+        <nav class="title-utility-row" aria-label="Game Utilities">
+          <button type="button" class="utility-pill" data-open-sheet="sheet-stats">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 20V10M12 20V4M6 20v-6"/>
+            </svg>
+            <span>Stats</span>
+          </button>
+          <button type="button" class="utility-pill" data-open-sheet="sheet-achievements">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+              <path d="M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+            </svg>
+            <span>Awards</span>
+          </button>
+          <button type="button" class="utility-pill" data-open-sheet="sheet-help">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+              <path d="M12 17h.01"/>
+            </svg>
+            <span>Help</span>
+          </button>
+          <button type="button" class="utility-pill" data-open-sheet="sheet-settings">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+            <span>Settings</span>
+          </button>
+        </nav>
 
         <!-- Quick Theme Strip -->
         <section class="theme-strip" aria-label="Table Theme">
@@ -190,13 +267,22 @@
             </button>
           </div>
         </section>
+
+        <!-- Small Footer with Real Pages -->
+        <footer class="title-footer" aria-label="Pages">
+          <a href="./how-to-play.html">How to Play</a>
+          <span aria-hidden="true">·</span>
+          <a href="./about.html">About</a>
+          <span aria-hidden="true">·</span>
+          <a href="./privacy.html">Privacy</a>
+        </footer>
       </div>
     </main>
 
     <!-- ==================== GAME SCREEN ==================== -->
     <div id="screen-game" class="screen screen-game" aria-label="Stack Four Game Board" hidden>
       <div class="game-layout">
-        <!-- Main Arcade Column -->
+        <!-- Main Arcade Stage (Portrait single column, Landscape 2-column) -->
         <div class="game-stage">
           <!-- Compact Header Bar -->
           <header class="game-topbar">
@@ -234,9 +320,8 @@
             </div>
           </header>
 
-          <!-- Tug-of-War Score Bar (5 steps each side + centre) -->
+          <!-- Tug-of-War Score Bar (5 steps each side + match score) -->
           <section class="score-hud" aria-label="Match Score and Tug of War">
-            <!-- Player 1 Compact Vertical Chip -->
             <div class="player-badge player-badge-1 is-active" id="badge-p1">
               <div class="avatar-ring" aria-hidden="true">
                 <svg class="avatar-svg" viewBox="0 0 40 40" width="36" height="36">
@@ -250,11 +335,10 @@
               </div>
               <div class="player-meta">
                 <span class="player-name" id="name-p1">You</span>
-                <span class="player-score tabular" id="score-p1">0</span>
+                <span class="player-score tabular" id="score-p1">0 pts</span>
               </div>
             </div>
 
-            <!-- 11-Position Tug-of-War Track (Avatars = Step 5 each side, 9 inner dots) -->
             <div class="tug-wrapper" id="tug-wrapper" role="img" aria-label="Tug of war, centre">
               <div class="tug-track" id="tug-track">
                 <div class="tug-fill-p1" id="tug-fill-p1"></div>
@@ -274,13 +358,14 @@
                   <span class="tug-knob-gloss"></span>
                 </div>
               </div>
-              <div class="tug-round-label tabular" id="round-counter">Round 1</div>
+              <div class="tug-subrow">
+                <span class="tug-round-label tabular" id="round-counter">Round 1</span>
+                <span class="tug-match-pill tabular" id="match-score-pill" hidden>0 - 0</span>
+              </div>
             </div>
 
-            <!-- Player 2 / AI Compact Vertical Chip -->
             <div class="player-badge player-badge-2" id="badge-p2">
               <div class="avatar-ring" aria-hidden="true">
-                <!-- Robot icon for CPU, Person icon for 2P/Online -->
                 <svg class="avatar-svg avatar-cpu" viewBox="0 0 40 40" width="36" height="36">
                   <circle cx="20" cy="20" r="19" class="av-bg-p2"/>
                   <rect x="11" y="13" width="18" height="14" rx="4.5" class="av-ink-p2"/>
@@ -296,25 +381,25 @@
                   <path d="M9.5 32.5c1.6-5.2 5.4-8 10.5-8s8.9 2.8 10.5 8" class="av-ink-p2"/>
                 </svg>
                 <span class="avatar-cb-badge" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" width="12" height="12"><path d="M8 2.2 13.8 8 8 13.8 2.2 8Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+                  <svg viewBox="0 0 16 16" width="12" height="12"><circle cx="8" cy="8" r="4.2" fill="currentColor"/></svg>
                 </span>
               </div>
               <div class="player-meta">
                 <span class="player-name" id="name-p2">Bot</span>
-                <span class="player-score tabular" id="score-p2">0</span>
+                <span class="player-score tabular" id="score-p2">0 pts</span>
               </div>
             </div>
           </section>
 
-          <!-- Sliding & Crossfading Turn Banner -->
-          <div class="turn-banner-wrap" aria-live="polite" aria-atomic="true">
+          <!-- Sliding & Crossfading Turn Banner (hides when Result sheet opens) -->
+          <div class="turn-banner-wrap" id="turn-banner-wrap" aria-live="polite" aria-atomic="true">
             <div class="turn-banner is-p1" id="turn-banner">
               <span class="turn-disc-dot" aria-hidden="true"></span>
               <span class="turn-text" id="turn-banner-text">Your turn — pick a column</span>
             </div>
           </div>
 
-          <!-- Board Stage (Centered, Auto-Scaled, Cut-Through Layered Board) -->
+          <!-- Board Stage (Positioned directly under turn pill on portrait mobile; left column on landscape) -->
           <div class="board-stage" id="board-stage">
             <div class="board-assembly" id="board-assembly">
               <!-- Pointer-Tracked Preview Disc Rail -->
@@ -325,11 +410,12 @@
                       <span class="disc-milling"></span>
                       <span class="disc-inner"></span>
                       <span class="disc-gloss"></span>
+                      <!-- Red = ring pattern, Gold = dot pattern -->
                       <svg class="disc-mark disc-mark-ring" viewBox="0 0 100 100" aria-hidden="true">
-                        <circle cx="50" cy="50" r="21" fill="none" stroke="currentColor" stroke-width="9.5"/>
+                        <circle cx="50" cy="50" r="22" fill="none" stroke="currentColor" stroke-width="10"/>
                       </svg>
-                      <svg class="disc-mark disc-mark-diamond" viewBox="0 0 100 100" aria-hidden="true">
-                        <path d="M50 24 L76 50 L50 76 L24 50 Z" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linejoin="round"/>
+                      <svg class="disc-mark disc-mark-dot" viewBox="0 0 100 100" aria-hidden="true">
+                        <circle cx="50" cy="50" r="17" fill="currentColor"/>
                       </svg>
                     </div>
                   </div>
@@ -339,20 +425,12 @@
               <!-- Physical Tabletop Board -->
               <div class="board-shake-wrap" id="board-shake-wrap">
                 <div class="board-frame" id="board-frame" role="grid" aria-label="Stack Four game board">
-                  <!-- Layer 1: Recessed Dark Backplate -->
                   <div class="board-backplate" aria-hidden="true"></div>
-
-                  <!-- Layer 2: Discs Layer (discs fall behind frontplate!) -->
                   <div class="board-discs-layer" id="board-discs-layer"></div>
-
-                  <!-- Layer 3: SVG Cut-Through Molded Frontplate -->
                   <div class="board-frontplate" id="board-frontplate" aria-hidden="true"></div>
-
-                  <!-- Layer 4: Column Highlights, Hint Indicator, Hit Targets & Win Line -->
                   <div class="board-columns-layer" id="board-columns-layer"></div>
                   <div class="board-win-layer" id="board-win-layer" aria-hidden="true"></div>
                 </div>
-                <!-- Molded Tabletop Stand Feet & Contact Shadow -->
                 <div class="board-feet" aria-hidden="true">
                   <span class="board-foot board-foot-left"></span>
                   <span class="board-foot board-foot-right"></span>
@@ -362,8 +440,23 @@
             </div>
           </div>
 
+          <!-- Replay & Review Control Bar (shown during Replay mode) -->
+          <section id="replay-bar" class="replay-bar" aria-label="Game Replay Controls" hidden>
+            <div class="replay-top">
+              <span class="replay-counter tabular" id="replay-move-label">Move 0 / 0</span>
+              <button type="button" id="btn-replay-missed" class="missed-chance-pill" hidden>Missed chance · Tap for best</button>
+              <button type="button" id="btn-replay-exit" class="replay-exit-btn">Done</button>
+            </div>
+            <div class="replay-controls">
+              <button type="button" id="btn-replay-prev" class="dock-btn replay-btn" aria-label="Previous move">Prev</button>
+              <button type="button" id="btn-replay-play" class="dock-btn dock-btn-accent replay-btn" aria-label="Play or pause replay">Play</button>
+              <button type="button" id="btn-replay-next" class="dock-btn replay-btn" aria-label="Next move">Next</button>
+              <button type="button" id="btn-replay-review" class="dock-btn replay-btn" aria-label="Review with Hint engine">Review</button>
+            </div>
+          </section>
+
           <!-- Bottom Action Dock (All Tap Targets >= 44px) -->
-          <nav class="action-dock" aria-label="Game Actions">
+          <nav class="action-dock" id="action-dock" aria-label="Game Actions">
             <button type="button" id="btn-undo" class="dock-btn" aria-label="Undo last move (U)">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7v6h6"/>
@@ -385,7 +478,7 @@
                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
                 <path d="M3 3v5h5"/>
               </svg>
-              <span>New</span>
+              <span id="btn-new-label">New</span>
             </button>
 
             <button type="button" class="dock-btn" data-open-sheet="sheet-settings" aria-label="Settings">
@@ -398,10 +491,13 @@
           </nav>
         </div>
 
-        <!-- Desktop / Wide-Screen Tidy Side Panel (>= 1024px) -->
-        <aside class="desktop-sidebar" aria-label="Match Overview and Controls">
+        <!-- Desktop / Wide-Screen High-Contrast Side Panel (>= 1024px) -->
+        <aside class="desktop-sidebar" aria-label="Match Overview and Menu">
           <div class="sidebar-brand">
-            <span class="sidebar-title">Stack Four</span>
+            <div class="sidebar-brand-left">
+              <img src="./icon-192.png?v=2" alt="" width="30" height="30" aria-hidden="true">
+              <span class="sidebar-title">Stack Four</span>
+            </div>
             <span class="sidebar-badge" id="sidebar-room-badge" hidden>Room: <strong id="sidebar-room-code">-----</strong></span>
           </div>
 
@@ -445,13 +541,17 @@
           </div>
 
           <div class="sidebar-card">
-            <h2 class="sidebar-heading">Quick Links</h2>
+            <h2 class="sidebar-heading">Game Menu</h2>
             <div class="sidebar-menu-list">
+              <button type="button" class="sidebar-link" id="sidebar-restart">Restart Board</button>
+              <button type="button" class="sidebar-link" data-open-sheet="sheet-new-game">New Game</button>
+              <button type="button" class="sidebar-link" data-open-sheet="sheet-online">Online Room</button>
               <button type="button" class="sidebar-link" data-open-sheet="sheet-highscore">High-Score</button>
               <button type="button" class="sidebar-link" data-open-sheet="sheet-stats">Statistics</button>
               <button type="button" class="sidebar-link" data-open-sheet="sheet-achievements">Achievements</button>
               <button type="button" class="sidebar-link" data-open-sheet="sheet-settings">Settings</button>
-              <button type="button" class="sidebar-link sidebar-link-full" data-open-sheet="sheet-help">How to Play</button>
+              <button type="button" class="sidebar-link" data-open-sheet="sheet-help">How to Play</button>
+              <button type="button" class="sidebar-link sidebar-link-full" id="sidebar-go-title">Back to Title Screen</button>
             </div>
           </div>
 
@@ -463,6 +563,24 @@
             <span><kbd>N</kbd> New</span>
           </div>
         </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FIRST-RUN 3-STEP TUTORIAL OVERLAY ==================== -->
+  <div id="tutorial-overlay" class="tutorial-overlay" role="dialog" aria-modal="true" aria-labelledby="tutorial-title" hidden>
+    <div class="tutorial-card">
+      <div class="tutorial-dots" aria-hidden="true">
+        <span class="tut-dot is-active" data-step="0"></span>
+        <span class="tut-dot" data-step="1"></span>
+        <span class="tut-dot" data-step="2"></span>
+      </div>
+      <div class="tutorial-visual" id="tutorial-visual" aria-hidden="true"></div>
+      <h2 id="tutorial-title" class="tutorial-title">Choose a mode</h2>
+      <p id="tutorial-copy" class="tutorial-copy">Battle four computer levels, pass the phone to a friend, solve today's Daily Puzzle, or invite someone with a 5-character code.</p>
+      <div class="tutorial-actions">
+        <button type="button" id="btn-tutorial-skip" class="btn btn-secondary">Skip</button>
+        <button type="button" id="btn-tutorial-next" class="btn btn-primary">Next</button>
       </div>
     </div>
   </div>
@@ -484,7 +602,7 @@
       </button>
       <button type="button" class="menu-item" data-open-sheet="sheet-new-game">
         <span class="menu-item-title">New Game Setup</span>
-        <span class="menu-item-sub">Change mode, AI difficulty, or board size</span>
+        <span class="menu-item-sub">Change mode, AI difficulty, board size, or match length</span>
       </button>
       <button type="button" class="menu-item" data-open-sheet="sheet-online">
         <span class="menu-item-title">Online Room</span>
@@ -504,7 +622,7 @@
       </button>
       <button type="button" class="menu-item" data-open-sheet="sheet-settings">
         <span class="menu-item-title">Settings &amp; Themes</span>
-        <span class="menu-item-sub">Themes, colour-blind marks, sound, motion</span>
+        <span class="menu-item-sub">Themes, disc patterns, contrast, haptics, sound</span>
       </button>
       <button type="button" class="menu-item" data-open-sheet="sheet-help">
         <span class="menu-item-title">How to Play</span>
@@ -574,6 +692,15 @@
         </div>
       </div>
 
+      <div class="setup-group">
+        <span class="setup-label">Match Length</span>
+        <div class="pill-row pill-row-3" role="radiogroup" aria-label="Match length" id="sheet-matchlen-pills">
+          <button type="button" class="choice-pill is-selected" data-matchlen="1" role="radio" aria-checked="true">Single game</button>
+          <button type="button" class="choice-pill" data-matchlen="3" role="radio" aria-checked="false">Best of 3</button>
+          <button type="button" class="choice-pill" data-matchlen="5" role="radio" aria-checked="false">Best of 5</button>
+        </div>
+      </div>
+
       <div class="sheet-actions">
         <button type="button" class="btn btn-secondary" id="btn-sheet-reset-scores">Reset Match Scores</button>
         <button type="button" class="btn btn-primary" id="btn-sheet-start">Start Match</button>
@@ -581,59 +708,74 @@
     </div>
   </section>
 
-  <!-- 3. GAME OVER RETRO SHEET -->
+  <!-- 3. GAME OVER RETRO SHEET (scrollable inside itself in landscape, inline toast queue under buttons) -->
   <section id="sheet-result" class="bottom-sheet retro-sheet retro-gameover" role="dialog" aria-modal="true" aria-labelledby="result-banner-title" hidden>
     <div class="retro-banner is-win" id="result-banner">
       <h2 id="result-banner-title" class="retro-banner-title">YOU WIN!</h2>
       <button type="button" class="retro-close-btn" data-close-sheet aria-label="Close and view board">✕</button>
     </div>
 
-    <div class="retro-body retro-gameover-body">
-      <p id="result-quote" class="retro-quote">Brilliant. You read the board perfectly.</p>
-      <p id="result-detail" class="retro-detail tabular">+4 pts · 6 moves · 18"</p>
-      <button type="button" id="btn-result-rematch" class="retro-gold-btn">Play again</button>
-    </div>
+    <div class="retro-gameover-scroll">
+      <div class="retro-body retro-gameover-body">
+        <p id="result-quote" class="retro-quote">Brilliant. You read the board perfectly.</p>
+        <p id="result-detail" class="retro-detail tabular">+4 pts · 6 moves · 18"</p>
+        <p id="result-match-line" class="retro-match-line tabular" hidden>Match score: 1 – 0 (Best of 3)</p>
 
-    <div class="retro-menu-rows" aria-label="Post-game shortcuts">
-      <button type="button" class="retro-menu-row retro-row-1" data-open-sheet="sheet-highscore">
-        <span class="retro-row-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-            <path d="M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5Zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1Z"/>
-          </svg>
-        </span>
-        <span class="retro-row-text">
-          <strong class="retro-row-title">HIGH-SCORE</strong>
-          <span class="retro-row-sub tabular" id="result-row-best">Best : 0</span>
-        </span>
-      </button>
+        <button type="button" id="btn-result-rematch" class="retro-gold-btn">Play again</button>
 
-      <button type="button" class="retro-menu-row retro-row-2" data-open-sheet="sheet-stats">
-        <span class="retro-row-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-            <rect x="3" y="12" width="4.5" height="9" rx="1.2"/>
-            <rect x="9.75" y="4" width="4.5" height="17" rx="1.2"/>
-            <rect x="16.5" y="8" width="4.5" height="13" rx="1.2"/>
-          </svg>
-        </span>
-        <span class="retro-row-text">
-          <strong class="retro-row-title">STATISTICS</strong>
-          <span class="retro-row-sub tabular" id="result-row-points">Points : 0</span>
-        </span>
-        <span id="dot-stats" class="retro-notif-dot" hidden aria-label="New best victory time"></span>
-      </button>
+        <div class="retro-secondary-actions" id="result-secondary-actions">
+          <button type="button" id="btn-result-replay" class="retro-sub-btn">Replay</button>
+          <button type="button" id="btn-result-share" class="retro-sub-btn">Share</button>
+        </div>
 
-      <button type="button" class="retro-menu-row retro-row-3" data-open-sheet="sheet-achievements">
-        <span class="retro-row-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-            <path d="M12 2a7 7 0 0 1 7 7c0 2.53-1.35 4.75-3.37 5.97L17 22l-5-2.6L7 22l1.37-7.03A7 7 0 0 1 12 2Zm0 3.2-1.18 2.4-2.64.38 1.91 1.86-.45 2.63L12 11.23l2.36 1.24-.45-2.63 1.91-1.86-2.64-.38L12 5.2Z"/>
-          </svg>
-        </span>
-        <span class="retro-row-text">
-          <strong class="retro-row-title">ACHIEVEMENTS</strong>
-          <span class="retro-row-sub tabular" id="result-row-ach">Unlocked : 0/33</span>
-        </span>
-        <span id="dot-achievements" class="retro-notif-dot" hidden aria-label="New achievements unlocked"></span>
-      </button>
+        <!-- Inline queued achievement toast slot (never overlaps buttons or rows) -->
+        <div id="result-inline-toast" class="retro-inline-toast" role="status" aria-live="polite" hidden>
+          <span class="retro-inline-medal" aria-hidden="true">★</span>
+          <span id="result-inline-toast-text">Achievement unlocked</span>
+        </div>
+      </div>
+
+      <div class="retro-menu-rows" aria-label="Post-game shortcuts">
+        <button type="button" class="retro-menu-row retro-row-1" data-open-sheet="sheet-highscore">
+          <span class="retro-row-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+              <path d="M5 16 3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5Zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1Z"/>
+            </svg>
+          </span>
+          <span class="retro-row-text">
+            <strong class="retro-row-title">HIGH-SCORE</strong>
+            <span class="retro-row-sub tabular" id="result-row-best">Best : 0</span>
+          </span>
+        </button>
+
+        <button type="button" class="retro-menu-row retro-row-2" data-open-sheet="sheet-stats">
+          <span class="retro-row-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+              <rect x="3" y="12" width="4.5" height="9" rx="1.2"/>
+              <rect x="9.75" y="4" width="4.5" height="17" rx="1.2"/>
+              <rect x="16.5" y="8" width="4.5" height="13" rx="1.2"/>
+            </svg>
+          </span>
+          <span class="retro-row-text">
+            <strong class="retro-row-title">STATISTICS</strong>
+            <span class="retro-row-sub tabular" id="result-row-points">Points : 0</span>
+          </span>
+          <span id="dot-stats" class="retro-notif-dot" hidden aria-label="New best victory time"></span>
+        </button>
+
+        <button type="button" class="retro-menu-row retro-row-3" data-open-sheet="sheet-achievements">
+          <span class="retro-row-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+              <path d="M12 2a7 7 0 0 1 7 7c0 2.53-1.35 4.75-3.37 5.97L17 22l-5-2.6L7 22l1.37-7.03A7 7 0 0 1 12 2Zm0 3.2-1.18 2.4-2.64.38 1.91 1.86-.45 2.63L12 11.23l2.36 1.24-.45-2.63 1.91-1.86-2.64-.38L12 5.2Z"/>
+            </svg>
+          </span>
+          <span class="retro-row-text">
+            <strong class="retro-row-title">ACHIEVEMENTS</strong>
+            <span class="retro-row-sub tabular" id="result-row-ach">Unlocked : 0/35</span>
+          </span>
+          <span id="dot-achievements" class="retro-notif-dot" hidden aria-label="New achievements unlocked"></span>
+        </button>
+      </div>
     </div>
   </section>
 
@@ -654,7 +796,6 @@
     </header>
 
     <div class="retro-body retro-scroll-body">
-      <!-- Mode Bucket Selector -->
       <div class="retro-selector" aria-label="Statistics mode filter">
         <button type="button" id="btn-stats-prev" class="retro-arrow-btn" aria-label="Previous mode">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -669,7 +810,6 @@
         </button>
       </div>
 
-      <!-- LAST GAME Card -->
       <div class="retro-card">
         <h3 class="retro-card-title">LAST GAME</h3>
         <div class="retro-stat-row">
@@ -686,7 +826,6 @@
         </div>
       </div>
 
-      <!-- YOUR STATS Card -->
       <div class="retro-card">
         <h3 class="retro-card-title">YOUR STATS</h3>
         <div class="retro-stat-row">
@@ -747,7 +886,7 @@
         </span>
         <div>
           <h2 id="achievements-title" class="retro-header-title">ACHIEVEMENTS</h2>
-          <p class="retro-header-sub tabular" id="achievements-progress">0 of 33 unlocked</p>
+          <p class="retro-header-sub tabular" id="achievements-progress">0 of 35 unlocked</p>
         </div>
       </div>
       <button type="button" class="retro-close-btn" data-close-sheet aria-label="Close">✕</button>
@@ -811,10 +950,19 @@
       <div class="toggle-list">
         <label class="toggle-row" for="toggle-colorblind">
           <span class="toggle-copy">
-            <strong>Colour-Blind Symbols</strong>
-            <span>Show ring &amp; diamond marks on discs</span>
+            <strong>Disc patterns</strong>
+            <span>Ring pattern on red discs, dot pattern on gold discs</span>
           </span>
           <input type="checkbox" id="toggle-colorblind" class="switch-input">
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+
+        <label class="toggle-row" for="toggle-high-contrast">
+          <span class="toggle-copy">
+            <strong>High contrast</strong>
+            <span>Brighter board edges and sharper hole outlines</span>
+          </span>
+          <input type="checkbox" id="toggle-high-contrast" class="switch-input">
           <span class="switch-track" aria-hidden="true"></span>
         </label>
 
@@ -827,6 +975,15 @@
           <span class="switch-track" aria-hidden="true"></span>
         </label>
 
+        <label class="toggle-row" for="toggle-vibration">
+          <span class="toggle-copy">
+            <strong>Vibration</strong>
+            <span>Short haptic pulse on drops and win pattern</span>
+          </span>
+          <input type="checkbox" id="toggle-vibration" class="switch-input" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+
         <label class="toggle-row" for="toggle-reduced-motion">
           <span class="toggle-copy">
             <strong>Reduced Motion</strong>
@@ -836,6 +993,8 @@
           <span class="switch-track" aria-hidden="true"></span>
         </label>
       </div>
+
+      <button type="button" id="btn-show-tutorial" class="btn btn-secondary">Show tutorial again</button>
     </div>
   </section>
 
@@ -849,27 +1008,28 @@
     <div class="sheet-body sheet-stack help-content">
       <div class="help-card">
         <h3>Goal</h3>
-        <p>Take turns dropping discs into the board. Line up <strong>4 in a row</strong> (Classic 7×6 or Quick 5×5) or <strong>5 in a row</strong> (Grand 9×7) horizontally, vertically, or diagonally to win the round.</p>
+        <p>Take turns dropping discs into the board. Line up <strong>4 in a row</strong> (Classic 7×6 or Quick 5×5) or <strong>5 in a row</strong> (Grand 9×7) horizontally, vertically, or diagonally to win.</p>
       </div>
       <div class="help-card">
         <h3>Scoring</h3>
         <ul class="help-list">
-          <li><strong>Win:</strong> Earn 1 point for each connected disc in your winning line(s) — e.g. 4 pts for a 4-in-a-row, or 7 pts for a double line!</li>
+          <li><strong>Win:</strong> Earn 1 point for each connected disc in your winning line(s) — e.g. 4 pts for a 4-in-a-row, or 7 pts for a double line.</li>
           <li><strong>Draw:</strong> Both players earn <strong>2 points</strong>.</li>
-          <li><strong>Loss:</strong> <strong>0 points</strong> — shake it off and rematch!</li>
+          <li><strong>Loss:</strong> <strong>0 points</strong>.</li>
         </ul>
       </div>
       <div class="help-card">
         <h3>Controls</h3>
         <div class="shortcut-grid">
           <div><kbd>1</kbd>–<kbd>9</kbd><span>Drop in column</span></div>
-          <div><kbd>←</kbd><kbd>→</kbd><span>Move preview</span></div>
+          <div><kbd>←</kbd><kbd>→</kbd><span>Select column</span></div>
           <div><kbd>Enter</kbd><span>Drop disc</span></div>
           <div><kbd>U</kbd><span>Undo move</span></div>
           <div><kbd>H</kbd><span>Show hint</span></div>
-          <div><kbd>N</kbd><span>Fresh round</span></div>
+          <div><kbd>N</kbd><span>New round</span></div>
         </div>
       </div>
+      <a href="./how-to-play.html" class="btn btn-secondary">Full Illustrated Guide &amp; Tips</a>
     </div>
   </section>
 
@@ -881,9 +1041,8 @@
       <button type="button" class="sheet-close" data-close-sheet aria-label="Close">✕</button>
     </div>
     <div class="sheet-body sheet-stack">
-      <!-- Empty / Choose Action State -->
       <div id="online-state-idle" class="online-panel">
-        <p class="online-lead">Share a 5-character table code with a friend to play live over peer-to-peer.</p>
+        <p class="online-lead">Share a 5-character table code or invite link with a friend to play live peer-to-peer.</p>
 
         <div class="online-card">
           <div class="online-card-copy">
@@ -912,7 +1071,6 @@
         </form>
       </div>
 
-      <!-- Loading / Waiting State (Spinning Disc Loader) -->
       <div id="online-state-loading" class="online-panel online-status-box" hidden>
         <div class="disc-spinner" aria-hidden="true">
           <div class="disc-spinner-coin"></div>
@@ -926,12 +1084,12 @@
             <strong id="online-hosted-code" class="hosted-code tabular">-----</strong>
             <button type="button" id="btn-copy-code" class="btn btn-secondary btn-sm">Copy</button>
           </div>
+          <button type="button" id="btn-share-invite" class="btn btn-primary btn-sm">Share invite link</button>
         </div>
 
         <button type="button" id="btn-online-cancel" class="btn btn-danger-ghost">Cancel</button>
       </div>
 
-      <!-- Connected State -->
       <div id="online-state-connected" class="online-panel online-status-box" hidden>
         <div class="online-connected-badge">Connected</div>
         <h3 class="online-status-title">Table <span id="online-connected-code" class="tabular">-----</span></h3>
@@ -942,7 +1100,6 @@
         </div>
       </div>
 
-      <!-- Error State -->
       <div id="online-state-error" class="online-panel online-status-box" hidden>
         <div class="online-error-icon" aria-hidden="true">!</div>
         <h3 class="online-status-title" id="online-error-title">Couldn't connect</h3>
@@ -956,6 +1113,6 @@
 
   <!-- PeerJS (deferred, graceful fallback if offline) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
-  <script src="game.js" defer></script>
+  <script src="./game.js" defer></script>
 </body>
 </html>

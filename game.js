@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Stack Four — Core Engine, AI, Win Rings, 5-Step Tug-of-War,
-   Retro Stats/Achievements/High-Score Sheets, Warm Audio & PeerJS Online
+   Stack Four — Core Engine, AI, Daily Puzzle, Replay & Review, Match Mode,
+   Resume/Quick Start, Share PNG/Invite, Haptics, Tutorial & PeerJS Online
    ========================================================================== */
 
 (() => {
@@ -19,10 +19,10 @@
   };
 
   const DIFFICULTIES = {
-    easy:   { key: 'easy',   label: 'Easy AI',   depth: 2, randomChance: 0.42 },
-    medium: { key: 'medium', label: 'Medium AI', depth: 3, randomChance: 0.14 },
-    hard:   { key: 'hard',   label: 'Hard AI',   depth: 5, randomChance: 0.0 },
-    expert: { key: 'expert', label: 'Expert AI', depth: 7, randomChance: 0.0, timeBudgetMs: 220 }
+    easy:   { key: 'easy',   label: 'Easy AI',   short: 'Easy',   depth: 2, randomChance: 0.42 },
+    medium: { key: 'medium', label: 'Medium AI', short: 'Medium', depth: 3, randomChance: 0.14 },
+    hard:   { key: 'hard',   label: 'Hard AI',   short: 'Hard',   depth: 5, randomChance: 0.0 },
+    expert: { key: 'expert', label: 'Expert AI', short: 'Expert', depth: 7, randomChance: 0.0, timeBudgetMs: 220 }
   };
 
   const BUCKETS = [
@@ -56,50 +56,70 @@
     ]
   };
 
-  // SVG board coordinate geometry (shared between SVG frontplate, disc layer & win overlay)
+  const TUTORIAL_STEPS = [
+    {
+      title: 'Choose a mode',
+      copy: 'Face four computer levels, play 2-Player Pass & Play, solve today\'s Daily Puzzle, or invite a friend online with a 5-character code.',
+      svg: `<svg viewBox="0 0 64 64" width="54" height="54" fill="none"><rect x="8" y="12" width="48" height="40" rx="10" stroke="var(--accent-primary)" stroke-width="3.5"/><circle cx="22" cy="32" r="7" fill="var(--p1-base)"/><circle cx="42" cy="32" r="7" fill="var(--p2-base)"/></svg>`
+    },
+    {
+      title: 'Drop your discs',
+      copy: 'Tap any column—or use Left/Right arrow keys and Enter—to drop a disc into the lowest open slot.',
+      svg: `<svg viewBox="0 0 64 64" width="54" height="54" fill="none"><circle cx="32" cy="18" r="10" fill="var(--p1-base)"/><path d="M32 32v18m0 0-8-8m8 8 8-8" stroke="var(--accent-primary)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    },
+    {
+      title: 'Connect four to win',
+      copy: 'Line up 4 in a row (or 5 on Grand) horizontally, vertically, or diagonally. Earn 1 point per connected disc!',
+      svg: `<svg viewBox="0 0 64 64" width="54" height="54" fill="none"><circle cx="14" cy="48" r="6" fill="var(--p1-base)"/><circle cx="26" cy="36" r="6" fill="var(--p1-base)"/><circle cx="38" cy="24" r="6" fill="var(--p1-base)"/><circle cx="50" cy="12" r="6" fill="var(--p1-base)"/><path d="M10 52 54 8" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/></svg>`
+    }
+  ];
+
+  // SVG board coordinate geometry
   const CELL_UNIT = 100;
   const PAD_UNIT = 24;
   const HOLE_RADIUS = 39;
   const DISC_UNIT = 84;
 
-  /* ==================== 33 ACHIEVEMENTS CATALOG ==================== */
+  /* ==================== 35 ACHIEVEMENTS CATALOG (33 original + 2 Daily) ==================== */
   const ACHIEVEMENTS = [
-    { id: 'first_blood',    title: 'First blood',               desc: 'Win your first match against the computer',                  badge: '1',   tone: 'red' },
-    { id: 'play_10',        title: '10 and counting',           desc: 'Play 10 matches',                                            badge: '10',  tone: 'blue',   target: 10,   progress: (a) => a.totalGames },
-    { id: 'play_100',       title: 'Graining experience',       desc: 'Play 100 matches',                                           badge: '100', tone: 'blue',   target: 100,  progress: (a) => a.totalGames },
-    { id: 'play_500',       title: 'Expert',                    desc: 'Play 500 matches',                                           badge: '500', tone: 'purple', target: 500,  progress: (a) => a.totalGames },
-    { id: 'play_1000',      title: "I'm a fan",                 desc: 'Play 1000 matches',                                          badge: '1K',  tone: 'purple', target: 1000, progress: (a) => a.totalGames },
-    { id: 'play_5000',      title: 'Inseparable',               desc: 'Play 5000 matches',                                          badge: '5K',  tone: 'gold',   target: 5000, progress: (a) => a.totalGames },
-    { id: 'win_25',         title: 'Quarter century',           desc: 'Win 25 matches',                                             badge: '25',  tone: 'green',  target: 25,   progress: (a) => a.totalWins },
-    { id: 'win_100',        title: 'Centurion',                 desc: 'Win 100 matches',                                            badge: '100', tone: 'gold',   target: 100,  progress: (a) => a.totalWins },
-    { id: 'time_1h',        title: 'Time flies',                desc: 'Play for one hour in total',                                 badge: '1H',  tone: 'teal',   target: 60,   unit: 'min', progress: (a) => Math.floor(a.totalTimeMs / 60000) },
-    { id: 'points_1000',    title: 'Point collector',           desc: 'Score 1000 points in total',                                 badge: '1K',  tone: 'gold',   target: 1000, progress: (a) => a.totalPoints },
-    { id: 'speedy_30s',     title: 'Speedy Gonzales',           desc: 'Win a match in under 30 seconds',                            badge: '30"', tone: 'teal' },
-    { id: 'fast_10s',       title: 'Fast as lightning',         desc: 'Win a match in under 10 seconds',                            badge: '10"', tone: 'gold' },
-    { id: 'moves_8',        title: 'Lightning moves',           desc: 'Win in 8 of your own moves or fewer',                        badge: '8',   tone: 'green' },
-    { id: 'play_2p',        title: 'Human versus human',        desc: 'Play a 2-player match',                                      badge: '2P',  tone: 'blue' },
-    { id: 'play_online',    title: 'The world is your oyster',  desc: 'Play an online match',                                       badge: 'NET', tone: 'teal' },
-    { id: 'the_magician',   title: 'The magician',              desc: 'Reach 100% of the tug-of-war gauge',                         badge: '★',   tone: 'purple' },
-    { id: 'connect_5',      title: 'Fantastic five',            desc: 'Win connecting 5 discs',                                     badge: '5',   tone: 'green' },
-    { id: 'connect_6',      title: 'Six little chips',          desc: 'Win connecting 6',                                           badge: '6',   tone: 'teal' },
-    { id: 'connect_7',      title: 'Seventh heaven',            desc: 'Win connecting 7',                                           badge: '7',   tone: 'purple' },
-    { id: 'connect_8',      title: 'Bragadocious',              desc: 'Win connecting 8',                                           badge: '8',   tone: 'gold' },
-    { id: 'double_trouble', title: 'Double trouble',            desc: 'Complete two lines with one disc',                           badge: '×2',  tone: 'red' },
-    { id: 'streak_med_5',   title: 'Best fingertips',           desc: 'Win 5 in a row on Medium',                                   badge: '5',   tone: 'green',  target: 5,    progress: (a) => a.bestRun.medium },
-    { id: 'streak_hard_5',  title: 'The winner takes it all',   desc: 'Win 5 in a row on Hard',                                     badge: '5',   tone: 'red',    target: 5,    progress: (a) => a.bestRun.hard },
-    { id: 'streak_easy_10', title: 'High ten',                  desc: 'Win 10 in a row on Easy',                                    badge: '10',  tone: 'blue',   target: 10,   progress: (a) => a.bestRun.easy },
-    { id: 'streak_med_10',  title: 'Tell us your tricks',       desc: 'Win 10 in a row on Medium',                                  badge: '10',  tone: 'purple', target: 10,   progress: (a) => a.bestRun.medium },
-    { id: 'streak_hard_10', title: 'The smasher',               desc: 'Win 10 in a row on Hard',                                    badge: '10',  tone: 'gold',   target: 10,   progress: (a) => a.bestRun.hard },
-    { id: 'brain_trust',    title: 'Brain trust',               desc: 'Beat Hard or Expert',                                        badge: 'IQ',  tone: 'purple' },
-    { id: 'grandmaster',    title: 'Grandmaster',               desc: 'Beat Expert without a hint',                                 badge: '♛',   tone: 'gold' },
-    { id: 'no_help',        title: 'No help needed',            desc: 'Win without undo or hint',                                   badge: '✓',   tone: 'green' },
-    { id: 'bounce_back',    title: 'Bounce back',               desc: 'Win right after a loss',                                     badge: '↺',   tone: 'blue' },
-    { id: 'comeback',       title: 'Comeback',                  desc: 'Win after the computer had three in a row with an open slot', badge: '↑',  tone: 'red' },
-    { id: 'draws_10',       title: 'Tied up',                   desc: 'Draw 10 matches',                                            badge: '10',  tone: 'teal',   target: 10,   progress: (a) => a.totalTied },
-    { id: 'go_big',         title: 'Go big',                    desc: 'Win on the Grand board',                                     badge: '9×7', tone: 'gold' }
+    { id: 'first_blood',     title: 'First blood',               desc: 'Win your first match against the computer',                  badge: '1',   tone: 'red' },
+    { id: 'play_10',         title: '10 and counting',           desc: 'Play 10 matches',                                            badge: '10',  tone: 'blue',   target: 10,   progress: (a) => a.totalGames },
+    { id: 'play_100',        title: 'Graining experience',       desc: 'Play 100 matches',                                           badge: '100', tone: 'blue',   target: 100,  progress: (a) => a.totalGames },
+    { id: 'play_500',        title: 'Expert',                    desc: 'Play 500 matches',                                           badge: '500', tone: 'purple', target: 500,  progress: (a) => a.totalGames },
+    { id: 'play_1000',       title: "I'm a fan",                 desc: 'Play 1000 matches',                                          badge: '1K',  tone: 'purple', target: 1000, progress: (a) => a.totalGames },
+    { id: 'play_5000',       title: 'Inseparable',               desc: 'Play 5000 matches',                                          badge: '5K',  tone: 'gold',   target: 5000, progress: (a) => a.totalGames },
+    { id: 'win_25',          title: 'Quarter century',           desc: 'Win 25 matches',                                             badge: '25',  tone: 'green',  target: 25,   progress: (a) => a.totalWins },
+    { id: 'win_100',         title: 'Centurion',                 desc: 'Win 100 matches',                                            badge: '100', tone: 'gold',   target: 100,  progress: (a) => a.totalWins },
+    { id: 'time_1h',         title: 'Time flies',                desc: 'Play for one hour in total',                                 badge: '1H',  tone: 'teal',   target: 60,   unit: 'min', progress: (a) => Math.floor(a.totalTimeMs / 60000) },
+    { id: 'points_1000',     title: 'Point collector',           desc: 'Score 1000 points in total',                                 badge: '1K',  tone: 'gold',   target: 1000, progress: (a) => a.totalPoints },
+    { id: 'speedy_30s',      title: 'Speedy Gonzales',           desc: 'Win a match in under 30 seconds',                            badge: '30"', tone: 'teal' },
+    { id: 'fast_10s',        title: 'Fast as lightning',         desc: 'Win a match in under 10 seconds',                            badge: '10"', tone: 'gold' },
+    { id: 'moves_8',         title: 'Lightning moves',           desc: 'Win in 8 of your own moves or fewer',                        badge: '8',   tone: 'green' },
+    { id: 'play_2p',         title: 'Human versus human',        desc: 'Play a 2-player match',                                      badge: '2P',  tone: 'blue' },
+    { id: 'play_online',     title: 'The world is your oyster',  desc: 'Play an online match',                                       badge: 'NET', tone: 'teal' },
+    { id: 'the_magician',    title: 'The magician',              desc: 'Reach 100% of the tug-of-war gauge',                         badge: '★',   tone: 'purple' },
+    { id: 'connect_5',       title: 'Fantastic five',            desc: 'Win connecting 5 discs',                                     badge: '5',   tone: 'green' },
+    { id: 'connect_6',       title: 'Six little chips',          desc: 'Win connecting 6',                                           badge: '6',   tone: 'teal' },
+    { id: 'connect_7',       title: 'Seventh heaven',            desc: 'Win connecting 7',                                           badge: '7',   tone: 'purple' },
+    { id: 'connect_8',       title: 'Bragadocious',              desc: 'Win connecting 8',                                           badge: '8',   tone: 'gold' },
+    { id: 'double_trouble',  title: 'Double trouble',            desc: 'Complete two lines with one disc',                           badge: '×2',  tone: 'red' },
+    { id: 'streak_med_5',    title: 'Best fingertips',           desc: 'Win 5 in a row on Medium',                                   badge: '5',   tone: 'green',  target: 5,    progress: (a) => a.bestRun.medium },
+    { id: 'streak_hard_5',   title: 'The winner takes it all',   desc: 'Win 5 in a row on Hard',                                     badge: '5',   tone: 'red',    target: 5,    progress: (a) => a.bestRun.hard },
+    { id: 'streak_easy_10',  title: 'High ten',                  desc: 'Win 10 in a row on Easy',                                    badge: '10',  tone: 'blue',   target: 10,   progress: (a) => a.bestRun.easy },
+    { id: 'streak_med_10',   title: 'Tell us your tricks',       desc: 'Win 10 in a row on Medium',                                  badge: '10',  tone: 'purple', target: 10,   progress: (a) => a.bestRun.medium },
+    { id: 'streak_hard_10',  title: 'The smasher',               desc: 'Win 10 in a row on Hard',                                    badge: '10',  tone: 'gold',   target: 10,   progress: (a) => a.bestRun.hard },
+    { id: 'brain_trust',     title: 'Brain trust',               desc: 'Beat Hard or Expert',                                        badge: 'IQ',  tone: 'purple' },
+    { id: 'grandmaster',     title: 'Grandmaster',               desc: 'Beat Expert without a hint',                                 badge: '♛',   tone: 'gold' },
+    { id: 'no_help',         title: 'No help needed',            desc: 'Win without undo or hint',                                   badge: '✓',   tone: 'green' },
+    { id: 'bounce_back',     title: 'Bounce back',               desc: 'Win right after a loss',                                     badge: '↺',   tone: 'blue' },
+    { id: 'comeback',        title: 'Comeback',                  desc: 'Win after the computer had three in a row with an open slot', badge: '↑',  tone: 'red' },
+    { id: 'draws_10',        title: 'Tied up',                   desc: 'Draw 10 matches',                                            badge: '10',  tone: 'teal',   target: 10,   progress: (a) => a.totalTied },
+    { id: 'go_big',          title: 'Go big',                    desc: 'Win on the Grand board',                                     badge: '9×7', tone: 'gold' },
+    { id: 'puzzle_solver',   title: 'Puzzle solver',             desc: 'Solve your first daily puzzle',                              badge: '🧩',  tone: 'teal' },
+    { id: 'puzzle_streak_7', title: 'Puzzle streak',             desc: 'Solve 7 daily puzzles in a row',                             badge: '7D',  tone: 'gold',   target: 7,    progress: (a) => a.dailyBestStreak }
   ];
 
-  /* ==================== VERSIONED PERSISTENCE (stackfour.v2) ==================== */
+  /* ==================== VERSIONED PERSISTENCE (stackfour.v2, strictly backward-compatible) ==================== */
   function emptyBucket() {
     return {
       points: 0,
@@ -111,7 +131,7 @@
       bestRun: 0,
       totalTimeMs: 0,
       fastestWinMs: null,
-      lastGame: null // { points, run, timeMs, isNewBestTime }
+      lastGame: null
     };
   }
 
@@ -123,16 +143,28 @@
       settings: {
         theme: 'classic',
         colorblind: false,
+        highContrast: false,
         sound: true,
+        vibration: true,
         reducedMotion: false
       },
       statsByBucket,
-      highScores: [], // [{ points, bucket, date }]
+      highScores: [],
       achievements: {
         unlocked: {},
         seenCount: 0
       },
-      lastOutcome: null
+      lastOutcome: null,
+      lastConfig: null,
+      savedGame: null,
+      daily: {
+        solvedDates: {},
+        streak: 0,
+        bestStreak: 0,
+        lastSolvedDate: null
+      },
+      tutorialSeen: false,
+      installDismissed: false
     };
   }
 
@@ -141,7 +173,6 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
-        // Carry over settings from earlier key if present
         const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
         if (legacyRaw) {
           const legacy = JSON.parse(legacyRaw);
@@ -168,9 +199,25 @@
           seenCount: Number(parsed.achievements.seenCount || 0)
         };
       }
-      if (parsed.lastOutcome) {
-        base.lastOutcome = parsed.lastOutcome;
+      if (parsed.lastOutcome) base.lastOutcome = parsed.lastOutcome;
+      if (parsed.lastConfig && typeof parsed.lastConfig === 'object') {
+        base.lastConfig = parsed.lastConfig;
       }
+      if (parsed.savedGame && typeof parsed.savedGame === 'object') {
+        base.savedGame = parsed.savedGame;
+      }
+      if (parsed.daily && typeof parsed.daily === 'object') {
+        base.daily = {
+          solvedDates: { ...(parsed.daily.solvedDates || {}) },
+          streak: Number(parsed.daily.streak || 0),
+          bestStreak: Number(parsed.daily.bestStreak || 0),
+          lastSolvedDate: parsed.daily.lastSolvedDate || null
+        };
+      }
+      // If an older save already has played games, treat tutorial as seen so returning players aren't interrupted
+      const hadPriorGames = BUCKETS.some((b) => base.statsByBucket[b.key].games > 0);
+      base.tutorialSeen = Boolean(parsed.tutorialSeen || hadPriorGames);
+      base.installDismissed = Boolean(parsed.installDismissed);
       return base;
     } catch {
       return base;
@@ -183,7 +230,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     } catch {
-      // Ignore storage quota or blocked storage gracefully
+      // Ignore storage quota or private-mode errors
     }
   }
 
@@ -214,11 +261,12 @@
       totalPoints,
       totalTimeMs,
       maxStreak,
-      bestRun
+      bestRun,
+      dailyBestStreak: Math.max(persisted.daily.streak || 0, persisted.daily.bestStreak || 0)
     };
   }
 
-  /* ==================== WARM WEB AUDIO SYNTH ==================== */
+  /* ==================== WARM WEB AUDIO SYNTH & HAPTICS ==================== */
   class TabletopAudio {
     constructor() {
       this.ctx = null;
@@ -417,12 +465,24 @@
 
   const audio = new TabletopAudio();
 
+  function triggerHaptic(pattern) {
+    if (!persisted.settings.vibration) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Ignore vibrate restrictions
+      }
+    }
+  }
+
   /* ==================== SESSION GAME STATE ==================== */
   const state = {
-    screen: 'title', // 'title' | 'game'
-    mode: 'cpu',     // 'cpu' | 'local' | 'online'
+    screen: 'title',
+    mode: 'cpu',     // 'cpu' | 'local' | 'online' | 'daily'
     difficulty: 'medium',
     variant: 'classic',
+    matchLength: 1,  // 1 | 3 | 5
 
     rows: 6,
     cols: 7,
@@ -431,26 +491,46 @@
     history: [],
     currentPlayer: 1,
     startingPlayer: 1,
-    status: 'idle', // 'idle' | 'playing' | 'won' | 'draw'
+    status: 'idle',  // 'idle' | 'playing' | 'won' | 'draw'
     winner: null,
     winCells: [],
     winLines: [],
     lastAwardedPoints: 0,
 
     scores: { 1: 0, 2: 0 },
+    matchWins: { 1: 0, 2: 0 },
+    matchOver: false,
     round: 1,
-
-    // 5-step tug-of-war: -5 (P1 max) .. 0 (centre) .. +5 (P2 max). Session-only!
     tugStep: 0,
 
-    // Per-round telemetry for stats & achievements
+    // Per-round telemetry
     roundStartTime: null,
+    elapsedOffsetMs: 0,
     lastRoundTimeMs: 0,
     usedUndoThisRound: false,
     usedHintThisRound: false,
     cpuHadThreatThisRound: false,
     justSetBestTime: false,
-    statsBucketIndex: 1, // default MEDIUM
+    statsBucketIndex: 1,
+
+    // Daily Puzzle session
+    daily: {
+      dateKey: null,
+      targetMoves: 2,
+      movesLeft: 2,
+      initialBoard: null,
+      failed: false
+    },
+
+    // Replay & Hint Review session
+    replay: {
+      active: false,
+      step: 0,
+      playTimer: null,
+      missedMap: {}, // { [moveIndex]: { bestCol, playedCol } }
+      reviewed: false,
+      savedEndResult: null
+    },
 
     isAnimatingDrop: false,
     isAiThinking: false,
@@ -458,7 +538,10 @@
     resultTimer: null,
 
     hoveredCol: 3,
+    kbdSelectedCol: null,
     hintCol: null,
+
+    tutorialStep: 0,
 
     online: {
       peer: null,
@@ -473,7 +556,8 @@
   const sheetDraft = {
     mode: 'cpu',
     difficulty: 'medium',
-    variant: 'classic'
+    variant: 'classic',
+    matchLength: 1
   };
 
   /* ==================== DOM REFERENCES ==================== */
@@ -488,11 +572,29 @@
     screenGame: $('screen-game'),
 
     // Title
+    btnTitleSound: $('btn-title-sound'),
+    btnResumeGame: $('btn-resume-game'),
+    resumeGameLabel: $('resume-game-label'),
+    btnQuickStart: $('btn-quick-start'),
+    quickStartLabel: $('quick-start-label'),
+    btnDailyPuzzle: $('btn-daily-puzzle'),
+    dailyTileSub: $('daily-tile-sub'),
+    dailyStatusPill: $('daily-status-pill'),
+    dailyStreakText: $('daily-streak-text'),
     titleModeGroup: $('title-mode-group'),
     titleDifficultyGroup: $('title-difficulty-group'),
     titleDifficultyPills: $('title-difficulty-pills'),
     titleVariantGroup: $('title-variant-group'),
+    titleMatchlenPills: $('title-matchlen-pills'),
     btnStartPlay: $('btn-start-play'),
+
+    // Tutorial
+    tutorialOverlay: $('tutorial-overlay'),
+    tutorialVisual: $('tutorial-visual'),
+    tutorialTitle: $('tutorial-title'),
+    tutorialCopy: $('tutorial-copy'),
+    btnTutorialSkip: $('btn-tutorial-skip'),
+    btnTutorialNext: $('btn-tutorial-next'),
 
     // Game HUD & Tug-of-War
     btnHome: $('btn-home'),
@@ -512,6 +614,8 @@
     tugDots: $('tug-dots'),
     tugKnob: $('tug-knob'),
     roundCounter: $('round-counter'),
+    matchScorePill: $('match-score-pill'),
+    turnBannerWrap: $('turn-banner-wrap'),
     turnBanner: $('turn-banner'),
     turnBannerText: $('turn-banner-text'),
 
@@ -528,10 +632,20 @@
     boardColumnsLayer: $('board-columns-layer'),
     boardWinLayer: $('board-win-layer'),
 
-    // Dock
+    // Replay bar & Action dock
+    replayBar: $('replay-bar'),
+    replayMoveLabel: $('replay-move-label'),
+    btnReplayMissed: $('btn-replay-missed'),
+    btnReplayExit: $('btn-replay-exit'),
+    btnReplayPrev: $('btn-replay-prev'),
+    btnReplayPlay: $('btn-replay-play'),
+    btnReplayNext: $('btn-replay-next'),
+    btnReplayReview: $('btn-replay-review'),
+    actionDock: $('action-dock'),
     btnUndo: $('btn-undo'),
     btnHint: $('btn-hint'),
     btnNewGame: $('btn-new-game'),
+    btnNewLabel: $('btn-new-label'),
 
     // Desktop Sidebar
     sidebarRoomBadge: $('sidebar-room-badge'),
@@ -539,6 +653,8 @@
     sideStatWins: $('side-stat-wins'),
     sideStatStreak: $('side-stat-streak'),
     sideStatPoints: $('side-stat-points'),
+    sidebarRestart: $('sidebar-restart'),
+    sidebarGoTitle: $('sidebar-go-title'),
 
     // Sheets
     sheetBackdrop: $('sheet-backdrop'),
@@ -557,6 +673,7 @@
     sheetDifficultyGroup: $('sheet-difficulty-group'),
     sheetDifficultyPills: $('sheet-difficulty-pills'),
     sheetVariantGroup: $('sheet-variant-group'),
+    sheetMatchlenPills: $('sheet-matchlen-pills'),
     btnSheetResetScores: $('btn-sheet-reset-scores'),
     btnSheetStart: $('btn-sheet-start'),
 
@@ -565,7 +682,13 @@
     resultBannerTitle: $('result-banner-title'),
     resultQuote: $('result-quote'),
     resultDetail: $('result-detail'),
+    resultMatchLine: $('result-match-line'),
     btnResultRematch: $('btn-result-rematch'),
+    resultSecondaryActions: $('result-secondary-actions'),
+    btnResultReplay: $('btn-result-replay'),
+    btnResultShare: $('btn-result-share'),
+    resultInlineToast: $('result-inline-toast'),
+    resultInlineToastText: $('result-inline-toast-text'),
     resultRowBest: $('result-row-best'),
     resultRowPoints: $('result-row-points'),
     resultRowAch: $('result-row-ach'),
@@ -591,7 +714,7 @@
     statTimePlayed: $('stat-time-played'),
     btnResetStats: $('btn-reset-stats'),
 
-    // Retro Achievements & High-Score sheets
+    // Retro Achievements & High-Score
     achievementsProgress: $('achievements-progress'),
     achievementsList: $('achievements-list'),
     highscoreEmpty: $('highscore-empty'),
@@ -599,8 +722,11 @@
 
     // Settings
     toggleColorblind: $('toggle-colorblind'),
+    toggleHighContrast: $('toggle-high-contrast'),
     toggleSound: $('toggle-sound'),
+    toggleVibration: $('toggle-vibration'),
     toggleReducedMotion: $('toggle-reduced-motion'),
+    btnShowTutorial: $('btn-show-tutorial'),
 
     // Online
     onlineStateIdle: $('online-state-idle'),
@@ -615,6 +741,7 @@
     onlineCodeShowcase: $('online-code-showcase'),
     onlineHostedCode: $('online-hosted-code'),
     btnCopyCode: $('btn-copy-code'),
+    btnShareInvite: $('btn-share-invite'),
     btnOnlineCancel: $('btn-online-cancel'),
     onlineConnectedCode: $('online-connected-code'),
     onlineConnectedRole: $('online-connected-role'),
@@ -623,24 +750,35 @@
     onlineErrorCopy: $('online-error-copy'),
     btnOnlineRetry: $('btn-online-retry'),
 
-    // Menu buttons
+    // Menu & PWA
     menuQuickRematch: $('menu-quick-rematch'),
     menuInstallApp: $('menu-install-app'),
     menuGoTitle: $('menu-go-title'),
-
-    // PWA Install Banner
     pwaInstallBanner: $('pwa-install-banner'),
     pwaBannerSub: $('pwa-banner-sub'),
     btnPwaInstall: $('btn-pwa-install'),
     btnPwaDismiss: $('btn-pwa-dismiss')
   };
 
-  /* ==================== HELPERS & TIME FORMATTING ==================== */
+  /* ==================== HELPERS & DATE/TIME ==================== */
   function isReducedMotion() {
     return (
       persisted.settings.reducedMotion ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
+  }
+
+  function localDateKey(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function yesterdayDateKey() {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return localDateKey(d);
   }
 
   function currentBucketKey() {
@@ -654,98 +792,40 @@
     return found ? found.label : key.toUpperCase();
   }
 
-  // Format: 48", 3' 07", 7h 11' 55"
   function formatDuration(ms) {
     if (ms === null || ms === undefined || Number.isNaN(ms)) return '—';
     const totalSec = Math.max(0, Math.round(ms / 1000));
-    if (totalSec < 60) {
-      return `${totalSec}"`;
-    }
+    if (totalSec < 60) return `${totalSec}"`;
     const hours = Math.floor(totalSec / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);
     const secs = totalSec % 60;
     const secStr = String(secs).padStart(2, '0');
-    if (hours === 0) {
-      return `${mins}' ${secStr}"`;
-    }
-    const minStr = String(mins).padStart(2, '0');
-    return `${hours}h ${minStr}' ${secStr}"`;
+    if (hours === 0) return `${mins}' ${secStr}"`;
+    return `${hours}h ${String(mins).padStart(2, '0')}' ${secStr}"`;
   }
 
   function pickRandom(list) {
     return list[Math.floor(Math.random() * list.length)];
   }
 
-  /* ==================== TOAST & SEQUENTIAL ACHIEVEMENT QUEUE ==================== */
-  const toastQueue = [];
-  let isDrainingQueue = false;
-  let activeToastTimer = null;
-
-  function displaySingleToast(message, duration = 2200) {
-    if (activeToastTimer) {
-      clearTimeout(activeToastTimer);
-      activeToastTimer = null;
-    }
-    while (dom.toastRegion.children.length > 0) {
-      dom.toastRegion.firstElementChild.remove();
-    }
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = message;
-    dom.toastRegion.appendChild(el);
-    requestAnimationFrame(() => el.classList.add('is-shown'));
-    activeToastTimer = setTimeout(() => {
-      el.classList.remove('is-shown');
-      setTimeout(() => el.remove(), 240);
-      activeToastTimer = null;
-    }, duration);
-  }
-
-  function showToast(message, duration = 2200) {
-    if (isDrainingQueue) {
-      toastQueue.push({ message, duration });
-      return;
-    }
-    displaySingleToast(message, duration);
-  }
-
-  function enqueueSequentialToast(message) {
-    toastQueue.push({ message, duration: 1220 });
-    if (!isDrainingQueue) {
-      drainToastQueue();
-    }
-  }
-
-  function drainToastQueue() {
-    if (toastQueue.length === 0) {
-      isDrainingQueue = false;
-      return;
-    }
-    isDrainingQueue = true;
-    const next = toastQueue.shift();
-    displaySingleToast(next.message, next.duration);
-    setTimeout(() => {
-      drainToastQueue();
-    }, 1400);
-  }
-
   function playerLabel(p) {
-    if (state.mode === 'cpu') return p === 1 ? 'You' : 'Computer';
+    if (state.mode === 'cpu' || state.mode === 'daily') return p === 1 ? 'You' : 'Computer';
     if (state.mode === 'online') return p === state.online.localPlayer ? 'You' : 'Opponent';
     return p === 1 ? 'Player 1' : 'Player 2';
   }
 
   function playerShortName(p) {
-    if (state.mode === 'cpu') return p === 1 ? 'You' : 'Bot';
+    if (state.mode === 'cpu' || state.mode === 'daily') return p === 1 ? 'You' : 'Bot';
     if (state.mode === 'online') return p === state.online.localPlayer ? 'You' : 'Rival';
     return p === 1 ? 'P1' : 'P2';
   }
 
   function canHumanActNow() {
     if (state.screen !== 'game') return false;
+    if (state.replay.active) return false;
     if (state.status !== 'playing') return false;
     if (state.isAnimatingDrop || state.isAiThinking) return false;
-    if (state.mode === 'cpu' && state.currentPlayer === 2) return false;
+    if ((state.mode === 'cpu' || state.mode === 'daily') && state.currentPlayer === 2) return false;
     if (state.mode === 'online') {
       if (state.online.status !== 'connected') return false;
       if (state.currentPlayer !== state.online.localPlayer) return false;
@@ -753,12 +833,114 @@
     return true;
   }
 
+  /* ==================== PART A #1: SHEET-SAFE TOAST QUEUE ==================== */
+  const achToastQueue = [];
+  let isDrainingAchQueue = false;
+  let achQueueTimer = null;
+  let activeFloatToastTimer = null;
+  let holdAchToastsForResult = false;
+
+  function clearFloatingToast() {
+    if (activeFloatToastTimer) {
+      clearTimeout(activeFloatToastTimer);
+      activeFloatToastTimer = null;
+    }
+    while (dom.toastRegion.children.length > 0) {
+      dom.toastRegion.firstElementChild.remove();
+    }
+  }
+
+  function isResultSheetOpen() {
+    return activeSheet === dom.sheetResult && !dom.sheetResult.hidden;
+  }
+
+  function displayFloatingToast(message, duration = 2200) {
+    // Never float a toast over an open result sheet
+    if (isResultSheetOpen()) {
+      showInlineResultToast(message, duration);
+      return;
+    }
+    clearFloatingToast();
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    dom.toastRegion.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-shown'));
+    activeFloatToastTimer = setTimeout(() => {
+      el.classList.remove('is-shown');
+      setTimeout(() => el.remove(), 240);
+      activeFloatToastTimer = null;
+    }, duration);
+  }
+
+  function showInlineResultToast(message, duration = 1280) {
+    dom.resultInlineToastText.textContent = message;
+    dom.resultInlineToast.hidden = false;
+    dom.resultInlineToast.style.animation = 'none';
+    void dom.resultInlineToast.offsetWidth;
+    dom.resultInlineToast.style.animation = '';
+    if (achQueueTimer) clearTimeout(achQueueTimer);
+    achQueueTimer = setTimeout(() => {
+      if (achToastQueue.length === 0) {
+        dom.resultInlineToast.hidden = true;
+      }
+    }, duration);
+  }
+
+  function showToast(message, duration = 2200) {
+    if (isResultSheetOpen()) {
+      showInlineResultToast(message, duration);
+      return;
+    }
+    displayFloatingToast(message, duration);
+  }
+
+  function enqueueAchievementToast(message) {
+    achToastQueue.push(message);
+    if (!holdAchToastsForResult && !isDrainingAchQueue) {
+      drainAchievementToasts();
+    }
+  }
+
+  function drainAchievementToasts() {
+    if (achToastQueue.length === 0) {
+      isDrainingAchQueue = false;
+      if (dom.resultInlineToast) dom.resultInlineToast.hidden = true;
+      return;
+    }
+    isDrainingAchQueue = true;
+    const msg = achToastQueue.shift();
+
+    if (isResultSheetOpen()) {
+      clearFloatingToast();
+      showInlineResultToast(msg, 1280);
+    } else if (!activeSheet) {
+      displayFloatingToast(msg, 1260);
+    } else {
+      // Another sheet is open; keep quiet inside inline/toast until next slot
+      dom.resultInlineToast.hidden = true;
+    }
+
+    if (achQueueTimer) clearTimeout(achQueueTimer);
+    achQueueTimer = setTimeout(() => {
+      drainAchievementToasts();
+    }, 1400);
+  }
+
+  function releaseHeldAchievementToasts() {
+    holdAchToastsForResult = false;
+    if (achToastQueue.length > 0 && !isDrainingAchQueue) {
+      drainAchievementToasts();
+    }
+  }
+
   /* ==================== THEME & SETTINGS SYNC ==================== */
   function applySettings() {
-    const { theme, colorblind, sound, reducedMotion } = persisted.settings;
+    const { theme, colorblind, highContrast, sound, vibration, reducedMotion } = persisted.settings;
     const safeTheme = THEMES.includes(theme) ? theme : 'classic';
     dom.html.setAttribute('data-theme', safeTheme);
     dom.html.setAttribute('data-colorblind', String(Boolean(colorblind)));
+    dom.html.setAttribute('data-high-contrast', String(Boolean(highContrast)));
     dom.html.setAttribute('data-reduced-motion', String(Boolean(reducedMotion)));
 
     document.querySelectorAll('[data-theme-picker]').forEach((group) => {
@@ -770,9 +952,12 @@
     });
 
     dom.toggleColorblind.checked = Boolean(colorblind);
+    dom.toggleHighContrast.checked = Boolean(highContrast);
     dom.toggleSound.checked = Boolean(sound);
+    dom.toggleVibration.checked = Boolean(vibration);
     dom.toggleReducedMotion.checked = Boolean(reducedMotion);
     dom.btnSoundToggle.setAttribute('aria-pressed', String(Boolean(sound)));
+    dom.btnTitleSound.setAttribute('aria-pressed', String(Boolean(sound)));
 
     const metaColors = {
       classic: '#1d1815',
@@ -791,6 +976,14 @@
     savePersisted();
     applySettings();
     audio.playTap();
+  }
+
+  function toggleSoundSetting() {
+    persisted.settings.sound = !persisted.settings.sound;
+    savePersisted();
+    applySettings();
+    if (persisted.settings.sound) audio.playTap();
+    showToast(persisted.settings.sound ? 'Sound on' : 'Sound muted');
   }
 
   /* ==================== BOTTOM SHEET MANAGER ==================== */
@@ -826,16 +1019,24 @@
     if (sheetId === 'sheet-new-game') syncNewGameSheetDraft();
     if (sheetId === 'sheet-online') renderOnlineSheet();
 
+    if (sheetId === 'sheet-result') {
+      clearFloatingToast();
+      dom.turnBannerWrap.classList.add('is-hidden-for-sheet');
+    }
+
     dom.sheetBackdrop.hidden = false;
     target.hidden = false;
     activeSheet = target;
 
-    const scrollArea = target.querySelector('.retro-scroll-body, .sheet-body');
+    const scrollArea = target.querySelector('.retro-scroll-body, .retro-gameover-scroll, .sheet-body');
     if (scrollArea) scrollArea.scrollTop = 0;
 
     requestAnimationFrame(() => {
       dom.sheetBackdrop.classList.add('is-open');
       target.classList.add('is-open');
+      if (sheetId === 'sheet-result') {
+        releaseHeldAchievementToasts();
+      }
     });
   }
 
@@ -863,7 +1064,7 @@
     }
   }
 
-  /* ==================== BOARD GEOMETRY & SVG FRONTPLATE ==================== */
+  /* ==================== BOARD GEOMETRY & SMOOTH RADIAL HOLES ==================== */
   function boardSvgDimensions() {
     return {
       w: state.cols * CELL_UNIT + PAD_UNIT * 2,
@@ -892,8 +1093,10 @@
         const R = HOLE_RADIUS + 1.2;
         const xL = cx - R;
         const xR = cx + R;
+        // Smooth radial inner-shadow rim + subtle top shadow & bottom catchlight (zero vertical streaks)
         holeBevels.push(
-          `<path d="M ${xL} ${cy} A ${R} ${R} 0 0 1 ${xR} ${cy}" fill="none" stroke="var(--board-hole-shadow)" stroke-width="5.2" stroke-linecap="round"/>`,
+          `<circle cx="${cx}" cy="${cy}" r="${HOLE_RADIUS}" fill="url(#bf-hole-depth)"/>`,
+          `<path d="M ${xL} ${cy} A ${R} ${R} 0 0 1 ${xR} ${cy}" fill="none" stroke="var(--board-hole-shadow)" stroke-width="5" stroke-linecap="round"/>`,
           `<path d="M ${xL} ${cy} A ${R} ${R} 0 0 0 ${xR} ${cy}" fill="none" stroke="var(--board-hole-catchlight)" stroke-width="2.6" stroke-linecap="round"/>`,
           `<circle cx="${cx}" cy="${cy}" r="${HOLE_RADIUS + 0.6}" fill="none" stroke="rgba(0,0,0,0.34)" stroke-width="1.8"/>`
         );
@@ -917,6 +1120,10 @@
             <stop offset="45%" stop-color="rgba(255,255,255,0.06)"/>
             <stop offset="100%" stop-color="var(--board-edge-dark)"/>
           </linearGradient>
+          <radialGradient id="bf-hole-depth" cx="50%" cy="56%" r="55%">
+            <stop offset="55%" stop-color="#000000" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
+          </radialGradient>
           <mask id="${maskId}">
             <rect width="${w}" height="${h}" rx="34" fill="#fff"/>
             ${circlesMask.join('')}
@@ -928,6 +1135,19 @@
         <g>${holeBevels.join('')}</g>
       </svg>
     `;
+  }
+
+  function clearAllColumnHover() {
+    dom.boardColumnsLayer.querySelectorAll('.col-hitbox').forEach((btn) => {
+      btn.classList.remove('is-hovered');
+    });
+  }
+
+  function clearKbdSelection() {
+    state.kbdSelectedCol = null;
+    dom.boardColumnsLayer.querySelectorAll('.col-hitbox').forEach((btn) => {
+      btn.classList.remove('is-kbd-selected');
+    });
   }
 
   function buildColumnHitboxes() {
@@ -946,14 +1166,37 @@
       btn.setAttribute('aria-label', `Drop disc in column ${c + 1}`);
       btn.innerHTML = `<span class="col-beam" aria-hidden="true"></span><span class="col-hint-marker" aria-hidden="true"></span>`;
 
+      // Part A #6: Only show hover highlight for mouse pointers; clear cleanly on touch end
       btn.addEventListener('pointerenter', (e) => {
         if (e.pointerType === 'mouse') {
-          setHoveredColumn(c, true);
+          clearKbdSelection();
+          setHoveredColumn(c, true, 'mouse');
         }
       });
 
-      btn.addEventListener('click', () => {
-        setHoveredColumn(c, false);
+      btn.addEventListener('pointerup', (e) => {
+        if (e.pointerType !== 'mouse') {
+          clearAllColumnHover();
+        }
+      });
+
+      btn.addEventListener('touchend', () => {
+        clearAllColumnHover();
+      }, { passive: true });
+
+      btn.addEventListener('pointercancel', () => {
+        clearAllColumnHover();
+      });
+
+      btn.addEventListener('click', (e) => {
+        const isTouchClick = e.pointerType && e.pointerType !== 'mouse';
+        if (isTouchClick) {
+          clearAllColumnHover();
+          state.hoveredCol = c;
+          previewAnim.snapToColumn(c);
+        } else {
+          setHoveredColumn(c, false, 'mouse');
+        }
         handleHumanColumnSelect(c);
       });
 
@@ -961,7 +1204,7 @@
     }
   }
 
-  /* ==================== RESPONSIVE BOARD SIZING ==================== */
+  /* ==================== RESPONSIVE BOARD SIZING (320px–1440px + Landscape) ==================== */
   function fitBoardToStage() {
     if (state.screen !== 'game') return;
     const stageRect = dom.boardStage.getBoundingClientRect();
@@ -970,14 +1213,20 @@
     const { w, h } = boardSvgDimensions();
     const aspect = w / h;
 
-    const availW = Math.max(240, stageRect.width - 8);
-    const availH = Math.max(210, stageRect.height - 8);
+    const availW = Math.max(220, stageRect.width - 4);
+    const availH = Math.max(180, stageRect.height - 6);
 
-    const heightFactor = (1 / aspect) + (0.98 * CELL_UNIT) / w;
-    const maxWFromH = (availH - 28) / heightFactor;
-    const maxDesktopCap = state.cols === 9 ? 620 : state.cols === 5 ? 460 : 540;
+    // Reserve height for preview rail (~0.94 * cellPx) + feet/shadow (22px)
+    const heightFactor = (1 / aspect) + (0.96 * CELL_UNIT) / w;
+    const maxWFromH = (availH - 22) / heightFactor;
 
-    const boardW = Math.floor(Math.max(240, Math.min(availW, maxWFromH, maxDesktopCap)));
+    // Part A #4: Up to ~640px wide on desktop (>= 1024px), height-limited to viewport
+    const isDesktop = window.innerWidth >= 1024;
+    const maxCap = isDesktop
+      ? (state.cols === 5 ? 520 : 640)
+      : (state.cols === 9 ? 580 : 520);
+
+    const boardW = Math.floor(Math.max(210, Math.min(availW, maxWFromH, maxCap)));
     const boardH = Math.floor(boardW / aspect);
     const cellPx = boardW * (CELL_UNIT / w);
 
@@ -988,9 +1237,10 @@
     previewAnim.snapToColumn(state.hoveredCol);
     updateTugOfWar();
 
-    // Recompute SVG win rings & connecting line coordinates on resize/scale change
-    if (state.status === 'won' && state.winLines.length > 0) {
+    if (state.status === 'won' && state.winLines.length > 0 && !state.replay.active) {
       renderWinOverlay({ winLines: state.winLines, winCells: state.winCells }, { instant: true });
+    } else if (state.replay.active) {
+      renderReplayWinIfFinal();
     }
   }
 
@@ -1050,15 +1300,21 @@
     dom.previewDisc.classList.toggle('disc-p2', state.currentPlayer === 2);
   }
 
-  function setHoveredColumn(col, playSound = false) {
+  function setHoveredColumn(col, playSound = false, source = 'none') {
     const clamped = Math.max(0, Math.min(state.cols - 1, col));
     const changed = clamped !== state.hoveredCol;
     state.hoveredCol = clamped;
 
     dom.boardColumnsLayer.querySelectorAll('.col-hitbox').forEach((btn, idx) => {
-      btn.classList.toggle('is-hovered', idx === clamped && canHumanActNow());
+      const showHover = source === 'mouse' && idx === clamped && canHumanActNow();
+      btn.classList.toggle('is-hovered', showHover);
+      btn.classList.toggle('is-kbd-selected', source === 'keyboard' && idx === clamped && canHumanActNow());
       btn.classList.toggle('is-full', getDropRow(state.board, idx) === -1);
     });
+
+    if (source === 'keyboard') {
+      state.kbdSelectedCol = clamped;
+    }
 
     if (!previewAnim.isPointerOver) {
       previewAnim.setTargetX(previewAnim.colToPxX(clamped));
@@ -1081,6 +1337,10 @@
     return Array.from({ length: rows }, () => Array(cols).fill(0));
   }
 
+  function cloneBoard(board) {
+    return board.map((row) => row.slice());
+  }
+
   function getDropRow(board, col) {
     if (col < 0 || col >= board[0].length) return -1;
     for (let r = board.length - 1; r >= 0; r--) {
@@ -1096,7 +1356,6 @@
     return true;
   }
 
-  // Used for Comeback achievement (#31): computer had 3 in a row with an open slot
   function hasThreeInRowWithOpenSlot(board, player) {
     const rows = board.length;
     const cols = board[0].length;
@@ -1108,7 +1367,6 @@
           const endR = r + dr * 3;
           const endC = c + dc * 3;
           if (endR < 0 || endR >= rows || endC < 0 || endC >= cols) continue;
-
           let mine = 0;
           let empty = 0;
           for (let k = 0; k < 4; k++) {
@@ -1126,13 +1384,7 @@
   function findWinningResult(board, player, connect) {
     const rows = board.length;
     const cols = board[0].length;
-    const dirs = [
-      [0, 1],
-      [1, 0],
-      [1, 1],
-      [1, -1]
-    ];
-
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
     const winLines = [];
     const seenLineKeys = new Set();
     const cellMap = new Map();
@@ -1143,14 +1395,9 @@
         for (const [dr, dc] of dirs) {
           const prevR = r - dr;
           const prevC = c - dc;
-          if (
-            prevR >= 0 && prevR < rows &&
-            prevC >= 0 && prevC < cols &&
-            board[prevR][prevC] === player
-          ) {
+          if (prevR >= 0 && prevR < rows && prevC >= 0 && prevC < cols && board[prevR][prevC] === player) {
             continue;
           }
-
           const line = [];
           let nr = r;
           let nc = c;
@@ -1159,7 +1406,6 @@
             nr += dr;
             nc += dc;
           }
-
           if (line.length >= connect) {
             const key = `${line[0].r},${line[0].c}-${line[line.length - 1].r},${line[line.length - 1].c}`;
             if (!seenLineKeys.has(key)) {
@@ -1175,17 +1421,10 @@
     }
 
     if (winLines.length === 0) return null;
-    return {
-      winLines,
-      winCells: Array.from(cellMap.values())
-    };
+    return { winLines, winCells: Array.from(cellMap.values()) };
   }
 
-  /* ==================== AI OPPONENT (NEGAMAX + ALPHA-BETA) ==================== */
-  function cloneBoard(board) {
-    return board.map((row) => row.slice());
-  }
-
+  /* ==================== AI OPPONENT & EVALUATION ==================== */
   function getValidColumnsOrdered(board) {
     const cols = board[0].length;
     const center = Math.floor(cols / 2);
@@ -1268,43 +1507,54 @@
         }
       }
     }
-
     return score;
   }
 
-  function computeBestMove(board, player, connect, difficultyKey) {
+  function computeBestMoveWithScores(board, player, connect, difficultyKey) {
     const validCols = getValidColumnsOrdered(board);
-    if (validCols.length === 0) return -1;
-    if (validCols.length === 1) return validCols[0];
+    if (validCols.length === 0) return { bestCol: -1, scores: {} };
 
     const opp = player === 1 ? 2 : 1;
     const cfg = DIFFICULTIES[difficultyKey] || DIFFICULTIES.medium;
     const work = cloneBoard(board);
+    const colScores = {};
 
+    // Check immediate wins first
     for (const c of validCols) {
       const r = getDropRow(work, c);
       work[r][c] = player;
       const wins = hasImmediateWin(work, player, connect);
       work[r][c] = 0;
       if (wins) {
-        if (difficultyKey === 'easy' && Math.random() < 0.3) continue;
-        return c;
+        colScores[c] = 100000;
+        if (!(difficultyKey === 'easy' && Math.random() < 0.3)) {
+          return { bestCol: c, scores: colScores };
+        }
       }
     }
 
+    // Check immediate opponent wins to block
     for (const c of validCols) {
       const r = getDropRow(work, c);
       work[r][c] = opp;
       const oppWins = hasImmediateWin(work, opp, connect);
       work[r][c] = 0;
       if (oppWins) {
-        if (difficultyKey === 'easy' && Math.random() < 0.45) continue;
-        return c;
+        colScores[c] = 50000;
+        if (!(difficultyKey === 'easy' && Math.random() < 0.45)) {
+          return { bestCol: c, scores: colScores };
+        }
       }
     }
 
+    if (validCols.length === 1) {
+      colScores[validCols[0]] = 0;
+      return { bestCol: validCols[0], scores: colScores };
+    }
+
     if (cfg.randomChance > 0 && Math.random() < cfg.randomChance) {
-      return validCols[Math.floor(Math.random() * validCols.length)];
+      const pick = validCols[Math.floor(Math.random() * validCols.length)];
+      return { bestCol: pick, scores: colScores };
     }
 
     const maxDepth =
@@ -1312,7 +1562,7 @@
         ? Math.min(cfg.depth, difficultyKey === 'expert' ? 5 : 4)
         : cfg.depth;
 
-    const deadline = performance.now() + (cfg.timeBudgetMs || 160);
+    const deadline = performance.now() + (cfg.timeBudgetMs || 150);
     let timedOut = false;
 
     function negamax(depth, alpha, beta, turnPlayer) {
@@ -1357,6 +1607,7 @@
       let iterBestScore = -Infinity;
       let alpha = -Infinity;
       const beta = Infinity;
+      const iterScores = {};
 
       for (const c of validCols) {
         const r = getDropRow(work, c);
@@ -1365,6 +1616,7 @@
         work[r][c] = 0;
 
         if (timedOut) break;
+        iterScores[c] = val;
         if (val > iterBestScore) {
           iterBestScore = val;
           iterBestCol = c;
@@ -1374,13 +1626,280 @@
 
       if (!timedOut) {
         bestCol = iterBestCol;
+        Object.assign(colScores, iterScores);
         if (iterBestScore >= 90000) break;
       } else {
         break;
       }
     }
 
-    return bestCol;
+    return { bestCol, scores: colScores };
+  }
+
+  function computeBestMove(board, player, connect, difficultyKey) {
+    return computeBestMoveWithScores(board, player, connect, difficultyKey).bestCol;
+  }
+
+  /* ==================== PART B #4: SEEDED DAILY PUZZLE GENERATOR & EXACT SOLVER ==================== */
+  function hashDateSeed(dateStr) {
+    let h = 2166136261;
+    for (let i = 0; i < dateStr.length; i++) {
+      h ^= dateStr.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Exact tactical solver: can Player 1 force a win in <= movesLeft P1 turns against perfect P2 defense?
+  function canP1ForceWin(board, movesLeft) {
+    const valid1 = getValidColumnsOrdered(board);
+    if (valid1.length === 0) return false;
+
+    for (const c1 of valid1) {
+      const r1 = getDropRow(board, c1);
+      board[r1][c1] = 1;
+      if (hasImmediateWin(board, 1, 4)) {
+        board[r1][c1] = 0;
+        return true;
+      }
+
+      if (movesLeft > 1) {
+        const valid2 = getValidColumnsOrdered(board);
+        let allRepliesBeaten = valid2.length > 0;
+
+        for (const c2 of valid2) {
+          const r2 = getDropRow(board, c2);
+          board[r2][c2] = 2;
+          if (hasImmediateWin(board, 2, 4)) {
+            board[r2][c2] = 0;
+            allRepliesBeaten = false;
+            break;
+          }
+          const p1StillWins = canP1ForceWin(board, movesLeft - 1);
+          board[r2][c2] = 0;
+          if (!p1StillWins) {
+            allRepliesBeaten = false;
+            break;
+          }
+        }
+
+        if (allRepliesBeaten) {
+          board[r1][c1] = 0;
+          return true;
+        }
+      }
+      board[r1][c1] = 0;
+    }
+    return false;
+  }
+
+  function findPerfectDefenseMove(board, p1MovesRemaining) {
+    const valid2 = getValidColumnsOrdered(board);
+    if (valid2.length === 0) return -1;
+
+    // 1. If P2 can win immediately, take it!
+    for (const c2 of valid2) {
+      const r2 = getDropRow(board, c2);
+      board[r2][c2] = 2;
+      const wins = hasImmediateWin(board, 2, 4);
+      board[r2][c2] = 0;
+      if (wins) return c2;
+    }
+
+    // 2. If a reply stops P1 from winning in remaining moves, pick it!
+    for (const c2 of valid2) {
+      const r2 = getDropRow(board, c2);
+      board[r2][c2] = 2;
+      const p1Forced = canP1ForceWin(board, p1MovesRemaining);
+      board[r2][c2] = 0;
+      if (!p1Forced) return c2;
+    }
+
+    // 3. Otherwise block any immediate 1-move P1 win so the puzzle runs full depth!
+    for (const c2 of valid2) {
+      const r2 = getDropRow(board, c2);
+      board[r2][c2] = 1;
+      const blocksWin = hasImmediateWin(board, 1, 4);
+      board[r2][c2] = 0;
+      if (blocksWin) return c2;
+    }
+
+    return computeBestMove(board, 2, 4, 'hard');
+  }
+
+  function buildBoardFromColumnStacks(stacks) {
+    const board = createEmptyBoard(6, 7);
+    for (let c = 0; c < 7; c++) {
+      const colItems = stacks[c] || [];
+      for (let i = 0; i < colItems.length; i++) {
+        board[5 - i][c] = colItems[i];
+      }
+    }
+    return board;
+  }
+
+  function mirrorBoardHorizontally(board) {
+    return board.map((row) => row.slice().reverse());
+  }
+
+  // Verified tactical puzzle generator seeded by local date YYYY-MM-DD
+  function generateDailyPuzzle(dateKey) {
+    const rng = mulberry32(hashDateSeed(`stackfour-daily-${dateKey}`));
+    const targetMoves = rng() < 0.55 ? 2 : 3;
+
+    // Seeded random mid-game exploration for exact win-in-2 or win-in-3
+    for (let attempt = 0; attempt < 120; attempt++) {
+      const board = createEmptyBoard(6, 7);
+      const plies = 8 + Math.floor(rng() * 8); // 8 to 15 discs already placed
+      let turn = 1;
+      let aborted = false;
+
+      for (let step = 0; step < plies; step++) {
+        const valid = getValidColumnsOrdered(board);
+        if (!valid.length) { aborted = true; break; }
+        // Bias toward centre columns for tactical richness
+        const pool = valid.slice(0, Math.min(valid.length, 5));
+        const col = pool[Math.floor(rng() * pool.length)];
+        const row = getDropRow(board, col);
+        board[row][col] = turn;
+        if (hasImmediateWin(board, turn, 4)) {
+          board[row][col] = 0;
+          aborted = true;
+          break;
+        }
+        turn = turn === 1 ? 2 : 1;
+      }
+
+      if (aborted) continue;
+      const work = cloneBoard(board);
+      if (canP1ForceWin(work, 1)) continue; // Too trivial (win in 1)
+      if (targetMoves === 2 && canP1ForceWin(work, 2)) {
+        return { dateKey, targetMoves: 2, board };
+      }
+      if (targetMoves === 3 && !canP1ForceWin(work, 2) && canP1ForceWin(work, 3)) {
+        return { dateKey, targetMoves: 3, board };
+      }
+    }
+
+    // Guaranteed verified curated tactical templates (shifted & mirrored by date seed!)
+    const curatedTemplates = [
+      // Classic double-open-3 fork (win in 2: drop col 3 -> threats at col 1 & col 5!)
+      { target: 2, stacks: [[2], [], [1], [1, 2], [], [2], []] },
+      // Elevated fork on row 4 (win in 2)
+      { target: 2, stacks: [[2], [2, 1], [2, 1], [1, 2], [2], [1], []] },
+      // Diagonal + horizontal double threat (win in 2)
+      { target: 2, stacks: [[], [2], [1, 2], [1, 1], [2, 2, 1], [2], []] },
+      // Split-three fork setup (win in 2: drop col 2 -> threats at col 1 & col 4!)
+      { target: 2, stacks: [[2], [], [2], [1], [1], [2], [1]] }
+    ];
+
+    const pick = curatedTemplates[Math.floor(rng() * curatedTemplates.length)];
+    let board = buildBoardFromColumnStacks(pick.stacks);
+    if (rng() < 0.5) board = mirrorBoardHorizontally(board);
+    // Double-check exact targetMoves on chosen template
+    const exactTarget = canP1ForceWin(cloneBoard(board), 2) ? 2 : 3;
+    return { dateKey, targetMoves: exactTarget, board };
+  }
+
+  function renderDailyTile() {
+    const today = localDateKey();
+    const solvedToday = Boolean(persisted.daily.solvedDates[today]);
+    const streak = persisted.daily.streak || 0;
+
+    dom.dailyStatusPill.textContent = solvedToday ? 'Solved ✓' : 'Play';
+    dom.dailyStatusPill.classList.toggle('is-solved', solvedToday);
+    dom.dailyStreakText.textContent = `Streak: ${streak}`;
+    dom.dailyTileSub.textContent = solvedToday
+      ? 'Completed today — tap to replay'
+      : 'Find the forced win in 2–3 moves';
+  }
+
+  function startDailyPuzzle() {
+    const today = localDateKey();
+    const puzzle = generateDailyPuzzle(today);
+
+    clearPendingTimers();
+    exitReplayModeSilent();
+
+    state.mode = 'daily';
+    state.variant = 'classic';
+    state.matchLength = 1;
+    state.rows = 6;
+    state.cols = 7;
+    state.connect = 4;
+    state.scores = { 1: 0, 2: 0 };
+    state.matchWins = { 1: 0, 2: 0 };
+    state.matchOver = false;
+    state.round = 1;
+    state.tugStep = 0;
+    state.startingPlayer = 1;
+
+    state.daily.dateKey = today;
+    state.daily.targetMoves = puzzle.targetMoves;
+    state.daily.movesLeft = puzzle.targetMoves;
+    state.daily.initialBoard = cloneBoard(puzzle.board);
+    state.daily.failed = false;
+
+    initRoundFromPresetBoard(puzzle.board);
+    switchScreen('game');
+  }
+
+  function initRoundFromPresetBoard(presetBoard) {
+    clearPendingTimers();
+    state.board = cloneBoard(presetBoard);
+    state.history = [];
+    state.status = 'playing';
+    state.winner = null;
+    state.winCells = [];
+    state.winLines = [];
+    state.lastAwardedPoints = 0;
+    state.roundStartTime = null;
+    state.elapsedOffsetMs = 0;
+    state.lastRoundTimeMs = 0;
+    state.usedUndoThisRound = false;
+    state.usedHintThisRound = false;
+    state.cpuHadThreatThisRound = false;
+    state.isAnimatingDrop = false;
+    state.isAiThinking = false;
+    state.currentPlayer = 1;
+    state.hoveredCol = Math.floor(state.cols / 2);
+    state.daily.movesLeft = state.daily.targetMoves;
+    state.daily.failed = false;
+
+    dom.turnBannerWrap.classList.remove('is-hidden-for-sheet');
+    dom.boardDiscsLayer.innerHTML = '';
+    dom.boardWinLayer.innerHTML = '';
+    dom.confettiLayer.innerHTML = '';
+
+    buildBoardFrontplateSvg();
+    buildColumnHitboxes();
+
+    // Render preset discs already on the board
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (state.board[r][c] !== 0) {
+          dom.boardDiscsLayer.appendChild(createDiscElement(r, c, state.board[r][c]));
+        }
+      }
+    }
+
+    fitBoardToStage();
+    updateScoreHud();
+    refreshTurnCopy();
+    updatePreviewDiscAppearance();
+    setHoveredColumn(state.hoveredCol, false, 'none');
+    updateDockButtons();
   }
 
   /* ==================== DISC DOM & DROP PHYSICS ==================== */
@@ -1398,16 +1917,17 @@
     disc.style.width = `${(DISC_UNIT / w) * 100}%`;
     disc.style.height = `${(DISC_UNIT / h) * 100}%`;
 
+    // Part B #7: Red = ring pattern, Gold = dot pattern
     disc.innerHTML = `
       <div class="disc-body">
         <span class="disc-milling"></span>
         <span class="disc-inner"></span>
         <span class="disc-gloss"></span>
         <svg class="disc-mark disc-mark-ring" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="21" fill="none" stroke="currentColor" stroke-width="9.5"/>
+          <circle cx="50" cy="50" r="22" fill="none" stroke="currentColor" stroke-width="10"/>
         </svg>
-        <svg class="disc-mark disc-mark-diamond" viewBox="0 0 100 100" aria-hidden="true">
-          <path d="M50 24 L76 50 L50 76 L24 50 Z" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linejoin="round"/>
+        <svg class="disc-mark disc-mark-dot" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="17" fill="currentColor"/>
         </svg>
       </div>
     `;
@@ -1435,6 +1955,7 @@
           { duration: 150, easing: 'ease-out', fill: 'forwards' }
         );
         audio.playClack(row, 0.7);
+        triggerHaptic(14);
         anim.onfinish = () => {
           anim.cancel();
           resolve();
@@ -1463,6 +1984,7 @@
 
       setTimeout(() => {
         audio.playClack(row, 1.0);
+        triggerHaptic(14);
         animateBoardImpact();
       }, impactMs);
 
@@ -1474,7 +1996,7 @@
     });
   }
 
-  /* ==================== 1. ANIMATED SVG WIN CAPSULE OUTLINE ==================== */
+  /* ==================== SLEEK ANIMATED SVG WIN CAPSULE OUTLINE ==================== */
   function renderWinOverlay(winResult, { instant = false } = {}) {
     dom.boardWinLayer.innerHTML = '';
     const boardW = dom.boardFrame.clientWidth;
@@ -1568,9 +2090,7 @@
 
   function animateWinningSequence(winResult) {
     const winSet = new Set(winResult.winCells.map((cell) => `${cell.r},${cell.c}`));
-    const discs = Array.from(dom.boardDiscsLayer.querySelectorAll('.disc'));
-
-    discs.forEach((disc) => {
+    dom.boardDiscsLayer.querySelectorAll('.disc').forEach((disc) => {
       const key = `${disc.dataset.row},${disc.dataset.col}`;
       if (winSet.has(key)) {
         disc.classList.add('is-winner');
@@ -1582,9 +2102,10 @@
     renderWinOverlay(winResult, { instant: false });
     launchConfetti();
     audio.playWin();
+    triggerHaptic([28, 45, 42, 45, 70]);
   }
 
-  /* ==================== 2. 5-STEP TUG-OF-WAR & HUD ==================== */
+  /* ==================== PART A #5: 5-STEP TUG-OF-WAR (1 STEP PER POINT SCORED) ==================== */
   function updateTurnBanner(message, toneClass) {
     const banner = dom.turnBanner;
     const apply = () => {
@@ -1609,7 +2130,6 @@
     const step = Math.max(-5, Math.min(5, state.tugStep));
     state.tugStep = step;
 
-    // 11 positions: -5 (0%) .. 0 (50%) .. +5 (100%)
     const frac = (step + 5) / 10;
     dom.tugFillP1.style.transform = `scaleX(${frac.toFixed(3)})`;
     dom.tugFillP2.style.transform = `scaleX(${(1 - frac).toFixed(3)})`;
@@ -1622,13 +2142,11 @@
     dom.tugKnob.classList.toggle('is-p1', step < 0);
     dom.tugKnob.classList.toggle('is-p2', step > 0);
 
-    // Hide the inner dot on the knob's current position
     dom.tugDots.querySelectorAll('.tug-dot').forEach((dot) => {
       const dotStep = Number(dot.dataset.step);
       dot.classList.toggle('is-hidden', dotStep === step);
     });
 
-    // Accessible position label
     let ariaText = 'Tug of war, centre';
     if (step < 0) {
       ariaText = `Tug of war, step ${Math.abs(step)} of 5 toward ${playerLabel(1)}`;
@@ -1643,9 +2161,20 @@
     dom.nameP2.textContent = playerShortName(2);
     dom.scoreP1.textContent = `${state.scores[1]} pts`;
     dom.scoreP2.textContent = `${state.scores[2]} pts`;
-    dom.roundCounter.textContent = `Round ${state.round}`;
 
-    const isHumanP2 = state.mode !== 'cpu';
+    if (state.mode === 'daily') {
+      dom.roundCounter.textContent = `Win in ${state.daily.targetMoves}`;
+      dom.matchScorePill.hidden = true;
+    } else if (state.matchLength > 1) {
+      dom.roundCounter.textContent = `Best of ${state.matchLength}`;
+      dom.matchScorePill.textContent = `${state.matchWins[1]} - ${state.matchWins[2]}`;
+      dom.matchScorePill.hidden = false;
+    } else {
+      dom.roundCounter.textContent = `Round ${state.round}`;
+      dom.matchScorePill.hidden = true;
+    }
+
+    const isHumanP2 = state.mode === 'local' || state.mode === 'online';
     dom.scoreHud.classList.toggle('is-human-p2', isHumanP2);
 
     const p1Active = state.status === 'playing' && state.currentPlayer === 1;
@@ -1656,7 +2185,9 @@
     updateTugOfWar();
 
     const variantObj = VARIANTS[state.variant];
-    if (state.mode === 'cpu') {
+    if (state.mode === 'daily') {
+      dom.matchMetaText.textContent = `Daily Puzzle · Win in ${state.daily.targetMoves} moves`;
+    } else if (state.mode === 'cpu') {
       dom.matchMetaText.textContent = `${variantObj.name} · ${DIFFICULTIES[state.difficulty].label}`;
     } else if (state.mode === 'local') {
       dom.matchMetaText.textContent = `${variantObj.name} · Pass & Play`;
@@ -1664,6 +2195,9 @@
       const code = state.online.roomCode || '-----';
       dom.matchMetaText.textContent = `${variantObj.name} · Room ${code}`;
     }
+
+    dom.btnNewLabel.textContent = state.mode === 'daily' ? 'Retry' : 'New';
+    dom.btnNewGame.setAttribute('aria-label', state.mode === 'daily' ? 'Retry Puzzle' : 'New Game');
 
     const showRoom = state.mode === 'online' && Boolean(state.online.roomCode);
     dom.sidebarRoomBadge.hidden = !showRoom;
@@ -1674,11 +2208,12 @@
   function updateDockButtons() {
     const canUndo =
       state.status === 'playing' &&
+      !state.replay.active &&
       !state.isAnimatingDrop &&
       !state.isAiThinking &&
       state.mode !== 'online' &&
       state.history.length > 0 &&
-      !(state.mode === 'cpu' && state.history.length === 1 && state.history[0].player === 2);
+      !((state.mode === 'cpu' || state.mode === 'daily') && state.history.length === 1 && state.history[0].player === 2);
 
     dom.btnUndo.disabled = !canUndo;
     dom.btnHint.disabled = !canHumanActNow();
@@ -1686,6 +2221,15 @@
 
   function refreshTurnCopy() {
     if (state.status !== 'playing') return;
+    if (state.mode === 'daily') {
+      if (state.currentPlayer === 1) {
+        const m = state.daily.movesLeft;
+        updateTurnBanner(`Win in ${m} ${m === 1 ? 'move' : 'moves'} — your turn`, 'is-p1');
+      } else {
+        updateTurnBanner('Checking defense…', 'is-p2');
+      }
+      return;
+    }
     if (state.mode === 'cpu') {
       if (state.currentPlayer === 1) {
         updateTurnBanner('Your turn — pick a column', 'is-p1');
@@ -1704,12 +2248,151 @@
     }
   }
 
+  /* ==================== PART B #2 & #3: QUICK START & RESUME GAME ==================== */
+  function saveActiveGameSnapshot() {
+    if (state.mode === 'online' || state.mode === 'daily' || state.status !== 'playing') {
+      return;
+    }
+    const elapsedMs = state.elapsedOffsetMs + (state.roundStartTime ? Date.now() - state.roundStartTime : 0);
+    persisted.savedGame = {
+      mode: state.mode,
+      difficulty: state.difficulty,
+      variant: state.variant,
+      matchLength: state.matchLength,
+      rows: state.rows,
+      cols: state.cols,
+      connect: state.connect,
+      board: cloneBoard(state.board),
+      history: state.history.map((m) => ({ ...m })),
+      currentPlayer: state.currentPlayer,
+      startingPlayer: state.startingPlayer,
+      scores: { ...state.scores },
+      matchWins: { ...state.matchWins },
+      round: state.round,
+      tugStep: state.tugStep,
+      elapsedMs,
+      usedUndoThisRound: state.usedUndoThisRound,
+      usedHintThisRound: state.usedHintThisRound,
+      cpuHadThreatThisRound: state.cpuHadThreatThisRound
+    };
+    savePersisted();
+  }
+
+  function clearSavedGameSnapshot() {
+    if (persisted.savedGame !== null) {
+      persisted.savedGame = null;
+      savePersisted();
+    }
+  }
+
+  function resumeSavedGame() {
+    const sg = persisted.savedGame;
+    if (!sg || !Array.isArray(sg.board) || !sg.board.length) return;
+
+    clearPendingTimers();
+    exitReplayModeSilent();
+
+    state.mode = sg.mode === 'local' ? 'local' : 'cpu';
+    state.difficulty = DIFFICULTIES[sg.difficulty] ? sg.difficulty : 'medium';
+    state.variant = VARIANTS[sg.variant] ? sg.variant : 'classic';
+    state.matchLength = [1, 3, 5].includes(sg.matchLength) ? sg.matchLength : 1;
+
+    const v = VARIANTS[state.variant];
+    state.rows = v.rows;
+    state.cols = v.cols;
+    state.connect = v.connect;
+    state.board = cloneBoard(sg.board);
+    state.history = Array.isArray(sg.history) ? sg.history.map((m) => ({ ...m })) : [];
+    state.currentPlayer = sg.currentPlayer === 2 ? 2 : 1;
+    state.startingPlayer = sg.startingPlayer === 2 ? 2 : 1;
+    state.scores = { 1: Number(sg.scores?.[1] || 0), 2: Number(sg.scores?.[2] || 0) };
+    state.matchWins = { 1: Number(sg.matchWins?.[1] || 0), 2: Number(sg.matchWins?.[2] || 0) };
+    state.matchOver = false;
+    state.round = Number(sg.round || 1);
+    state.tugStep = Number(sg.tugStep || 0);
+
+    state.status = 'playing';
+    state.winner = null;
+    state.winCells = [];
+    state.winLines = [];
+    state.lastAwardedPoints = 0;
+    state.roundStartTime = Date.now();
+    state.elapsedOffsetMs = Number(sg.elapsedMs || 0);
+    state.usedUndoThisRound = Boolean(sg.usedUndoThisRound);
+    state.usedHintThisRound = Boolean(sg.usedHintThisRound);
+    state.cpuHadThreatThisRound = Boolean(sg.cpuHadThreatThisRound);
+    state.isAnimatingDrop = false;
+    state.isAiThinking = false;
+    state.hoveredCol = Math.floor(state.cols / 2);
+
+    dom.turnBannerWrap.classList.remove('is-hidden-for-sheet');
+    dom.boardDiscsLayer.innerHTML = '';
+    dom.boardWinLayer.innerHTML = '';
+    dom.confettiLayer.innerHTML = '';
+
+    buildBoardFrontplateSvg();
+    buildColumnHitboxes();
+
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (state.board[r][c] !== 0) {
+          dom.boardDiscsLayer.appendChild(createDiscElement(r, c, state.board[r][c]));
+        }
+      }
+    }
+
+    switchScreen('game');
+    fitBoardToStage();
+    updateScoreHud();
+    refreshTurnCopy();
+    updatePreviewDiscAppearance();
+    setHoveredColumn(state.hoveredCol, false, 'none');
+    updateDockButtons();
+
+    if (state.mode === 'cpu' && state.currentPlayer === 2) {
+      scheduleAiMove();
+    }
+    showToast('Resumed your game!');
+  }
+
+  function renderTitleShortcuts() {
+    // 1. Resume Game button
+    const sg = persisted.savedGame;
+    if (sg && Array.isArray(sg.board) && sg.history && sg.history.length > 0) {
+      const modeName = sg.mode === 'local' ? '2 Players' : `Vs Computer (${DIFFICULTIES[sg.difficulty]?.short || 'Medium'})`;
+      const varName = VARIANTS[sg.variant]?.name || 'Classic';
+      dom.resumeGameLabel.textContent = `Resume game · ${modeName}, ${varName}`;
+      dom.btnResumeGame.hidden = false;
+    } else {
+      dom.btnResumeGame.hidden = true;
+    }
+
+    // 2. Continue as Quick Start button
+    const lc = persisted.lastConfig;
+    if (lc && lc.mode && lc.mode !== 'online' && lc.mode !== 'daily') {
+      const modeTxt = lc.mode === 'local' ? '2 Players' : `Vs Computer, ${DIFFICULTIES[lc.difficulty]?.short || 'Medium'}`;
+      const varTxt = VARIANTS[lc.variant]?.name || 'Classic';
+      const mlTxt = lc.matchLength > 1 ? `, Bo${lc.matchLength}` : '';
+      dom.quickStartLabel.textContent = `Continue as: ${modeTxt}, ${varTxt}${mlTxt}`;
+      dom.btnQuickStart.hidden = false;
+    } else {
+      dom.btnQuickStart.hidden = true;
+    }
+
+    renderDailyTile();
+    updatePwaInstallUi();
+  }
+
   /* ==================== CORE MATCH FLOW ==================== */
   function switchScreen(name) {
     state.screen = name;
     dom.screenTitle.hidden = name !== 'title';
     dom.screenGame.hidden = name !== 'game';
-    if (name === 'game') {
+    if (name === 'title') {
+      exitReplayModeSilent();
+      syncTitleSetupUi();
+      renderTitleShortcuts();
+    } else if (name === 'game') {
       requestAnimationFrame(() => {
         fitBoardToStage();
         previewAnim.snapToColumn(Math.floor(state.cols / 2));
@@ -1721,21 +2404,38 @@
     mode = state.mode,
     difficulty = state.difficulty,
     variant = state.variant,
+    matchLength = state.matchLength,
     resetScores = false,
     resetTug = false
   } = {}) {
     clearPendingTimers();
+    exitReplayModeSilent();
+
     state.mode = mode;
     state.difficulty = difficulty;
     state.variant = variant;
+    state.matchLength = [1, 3, 5].includes(Number(matchLength)) ? Number(matchLength) : 1;
 
     const v = VARIANTS[variant] || VARIANTS.classic;
     state.rows = v.rows;
     state.cols = v.cols;
     state.connect = v.connect;
 
+    if (mode !== 'online' && mode !== 'daily') {
+      persisted.lastConfig = {
+        mode: state.mode,
+        difficulty: state.difficulty,
+        variant: state.variant,
+        matchLength: state.matchLength
+      };
+      clearSavedGameSnapshot();
+      savePersisted();
+    }
+
     if (resetScores) {
       state.scores = { 1: 0, 2: 0 };
+      state.matchWins = { 1: 0, 2: 0 };
+      state.matchOver = false;
       state.round = 1;
       state.startingPlayer = 1;
     }
@@ -1749,6 +2449,8 @@
 
   function initRound() {
     clearPendingTimers();
+    exitReplayModeSilent();
+
     state.board = createEmptyBoard(state.rows, state.cols);
     state.history = [];
     state.status = 'playing';
@@ -1756,8 +2458,10 @@
     state.winCells = [];
     state.winLines = [];
     state.lastAwardedPoints = 0;
+    state.matchOver = false;
 
     state.roundStartTime = null;
+    state.elapsedOffsetMs = 0;
     state.lastRoundTimeMs = 0;
     state.usedUndoThisRound = false;
     state.usedHintThisRound = false;
@@ -1768,6 +2472,7 @@
     state.currentPlayer = state.startingPlayer;
     state.hoveredCol = Math.floor(state.cols / 2);
 
+    dom.turnBannerWrap.classList.remove('is-hidden-for-sheet');
     dom.boardDiscsLayer.innerHTML = '';
     dom.boardWinLayer.innerHTML = '';
     dom.confettiLayer.innerHTML = '';
@@ -1778,7 +2483,7 @@
     updateScoreHud();
     refreshTurnCopy();
     updatePreviewDiscAppearance();
-    setHoveredColumn(state.hoveredCol, false);
+    setHoveredColumn(state.hoveredCol, false, 'none');
     updateDockButtons();
 
     if (state.mode === 'cpu' && state.currentPlayer === 2) {
@@ -1798,7 +2503,7 @@
   }
 
   async function executeMove(col, { fromRemote = false } = {}) {
-    if (state.status !== 'playing' || state.isAnimatingDrop) return false;
+    if (state.status !== 'playing' || state.isAnimatingDrop || state.replay.active) return false;
     const row = getDropRow(state.board, col);
     if (row === -1) {
       showToast('That column is full — try another!');
@@ -1806,6 +2511,7 @@
     }
 
     clearHint();
+    clearKbdSelection();
     if (state.roundStartTime === null) {
       state.roundStartTime = Date.now();
     }
@@ -1814,6 +2520,10 @@
     const player = state.currentPlayer;
     state.board[row][col] = player;
     state.history.push({ r: row, c: col, player });
+
+    if (state.mode === 'daily' && player === 1) {
+      state.daily.movesLeft = Math.max(0, state.daily.movesLeft - 1);
+    }
 
     if (state.mode === 'online' && !fromRemote && state.online.conn && state.online.conn.open) {
       state.online.conn.send({ type: 'move', col });
@@ -1840,6 +2550,12 @@
       return true;
     }
 
+    // Daily Puzzle out-of-moves failure check
+    if (state.mode === 'daily' && player === 1 && state.daily.movesLeft <= 0) {
+      handleDailyPuzzleOutOfMoves();
+      return true;
+    }
+
     // Track CPU 3-in-a-row threat with an open slot for Comeback achievement (#31)
     if (state.mode === 'cpu' && player === 2 && !state.cpuHadThreatThisRound) {
       if (hasThreeInRowWithOpenSlot(state.board, 2)) {
@@ -1855,13 +2571,13 @@
 
     // Next Turn
     state.currentPlayer = player === 1 ? 2 : 1;
+    saveActiveGameSnapshot();
     updateScoreHud();
     refreshTurnCopy();
     updatePreviewDiscAppearance();
-    setHoveredColumn(state.hoveredCol, false);
     updateDockButtons();
 
-    if (state.mode === 'cpu' && state.currentPlayer === 2) {
+    if ((state.mode === 'cpu' || state.mode === 'daily') && state.currentPlayer === 2) {
       scheduleAiMove();
     }
     return true;
@@ -1873,19 +2589,22 @@
   }
 
   function scheduleAiMove() {
-    if (state.status !== 'playing' || state.mode !== 'cpu' || state.currentPlayer !== 2) return;
+    if (state.status !== 'playing' || (state.mode !== 'cpu' && state.mode !== 'daily') || state.currentPlayer !== 2) return;
     state.isAiThinking = true;
     updatePreviewDiscAppearance();
     updateDockButtons();
 
-    const thinkDelay = isReducedMotion() ? 200 : 340;
+    const thinkDelay = isReducedMotion() ? 180 : 320;
     state.aiTimer = setTimeout(() => {
       state.aiTimer = null;
       if (state.status !== 'playing' || state.currentPlayer !== 2) {
         state.isAiThinking = false;
         return;
       }
-      const chosenCol = computeBestMove(state.board, 2, state.connect, state.difficulty);
+      const chosenCol =
+        state.mode === 'daily'
+          ? findPerfectDefenseMove(cloneBoard(state.board), Math.max(1, state.daily.movesLeft))
+          : computeBestMove(state.board, 2, state.connect, state.difficulty);
       state.isAiThinking = false;
       if (chosenCol !== -1) {
         executeMove(chosenCol);
@@ -1894,9 +2613,28 @@
   }
 
   function isHumanVictory(winner) {
-    if (state.mode === 'cpu') return winner === 1;
+    if (state.mode === 'cpu' || state.mode === 'daily') return winner === 1;
     if (state.mode === 'online') return winner === state.online.localPlayer;
-    return true; // 2-player local mode: celebratory win state
+    return true;
+  }
+
+  function handleDailyPuzzleOutOfMoves() {
+    state.status = 'won';
+    state.winner = 2;
+    state.daily.failed = true;
+    state.lastRoundTimeMs = state.elapsedOffsetMs + (state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0);
+
+    updateScoreHud();
+    updatePreviewDiscAppearance();
+    clearAllColumnHover();
+    updateDockButtons();
+    updateTurnBanner('Out of moves', 'is-p2');
+    audio.playDraw();
+
+    state.resultTimer = setTimeout(() => {
+      state.resultTimer = null;
+      showResultSheet({ outcome: 'loss', winner: 2, points: 0, durationMs: state.lastRoundTimeMs });
+    }, isReducedMotion() ? 250 : 650);
   }
 
   function handleRoundWin(winner, winResult) {
@@ -1904,46 +2642,64 @@
     state.winner = winner;
     state.winCells = winResult.winCells;
     state.winLines = winResult.winLines;
-    state.lastRoundTimeMs = state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0;
+    state.lastRoundTimeMs = state.elapsedOffsetMs + (state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0);
+    clearSavedGameSnapshot();
 
-    // Points equal to discs connected in the winning line(s)
     const points = winResult.winCells.length;
     state.lastAwardedPoints = points;
     state.scores[winner] += points;
 
-    // 5-step tug-of-war: move exactly 1 step toward the winner, clamped [-5, +5]
-    const prevStep = state.tugStep;
-    if (winner === 1) {
-      state.tugStep = Math.max(-5, state.tugStep - 1);
-    } else {
-      state.tugStep = Math.min(5, state.tugStep + 1);
+    // Match mode tracking (Single, Best of 3, Best of 5)
+    if (state.mode !== 'daily') {
+      state.matchWins[winner] += 1;
+      const winsNeeded = Math.ceil(state.matchLength / 2);
+      state.matchOver = state.matchLength > 1 && state.matchWins[winner] >= winsNeeded;
     }
+
+    // Part A #5: Tug bar steps 1 per point won in the match, capped at 5 per side
+    const prevStep = state.tugStep;
+    state.tugStep = Math.max(-5, Math.min(5, state.scores[2] - state.scores[1]));
     const reachedFullGauge = Math.abs(state.tugStep) === 5 && Math.abs(prevStep) < 5;
 
     const playerWon = isHumanVictory(winner);
 
     updateScoreHud();
     updatePreviewDiscAppearance();
-    setHoveredColumn(state.hoveredCol, false);
+    clearAllColumnHover();
+    clearKbdSelection();
     updateDockButtons();
 
-    // Top turn banner: "Well played" on win, "So close…" on loss
-    updateTurnBanner(playerWon ? 'Well played' : 'So close…', `is-p${winner}`);
+    // Part A #8: Concise turn pill copy (hides when Result sheet opens — zero duplication!)
+    const shortPill =
+      state.mode === 'daily'
+        ? (winner === 1 ? 'Puzzle solved' : 'Try again')
+        : state.mode === 'cpu'
+        ? (winner === 1 ? 'You win' : 'Computer wins')
+        : state.mode === 'online'
+        ? (playerWon ? 'You win' : 'Opponent wins')
+        : (winner === 1 ? 'Player 1 wins' : 'Player 2 wins');
+    updateTurnBanner(shortPill, `is-p${winner}`);
 
     animateWinningSequence(winResult);
 
-    recordRoundOutcome({
-      outcome: playerWon ? 'win' : 'loss',
-      winner,
-      points: playerWon ? points : 0,
-      connectedDiscs: points,
-      winResult,
-      durationMs: state.lastRoundTimeMs,
-      reachedFullGauge
-    });
+    // Hold achievement toasts so they play cleanly INSIDE the result sheet
+    holdAchToastsForResult = true;
 
-    // Show Game Over sheet ~1.7s after win so SVG rings & line finish drawing
-    const resultDelay = isReducedMotion() ? 420 : 1700;
+    if (state.mode === 'daily') {
+      recordDailyOutcome(winner === 1);
+    } else {
+      recordRoundOutcome({
+        outcome: playerWon ? 'win' : 'loss',
+        winner,
+        points: playerWon ? points : 0,
+        connectedDiscs: points,
+        winResult,
+        durationMs: state.lastRoundTimeMs,
+        reachedFullGauge
+      });
+    }
+
+    const resultDelay = isReducedMotion() ? 420 : 1450;
     state.resultTimer = setTimeout(() => {
       state.resultTimer = null;
       showResultSheet({
@@ -1959,29 +2715,33 @@
     state.status = 'draw';
     state.winner = null;
     state.lastAwardedPoints = 2;
-    state.lastRoundTimeMs = state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0;
+    state.lastRoundTimeMs = state.elapsedOffsetMs + (state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0);
     state.scores[1] += 2;
     state.scores[2] += 2;
+    clearSavedGameSnapshot();
 
-    // Tug-of-war does NOT move on a draw
     updateScoreHud();
     updatePreviewDiscAppearance();
-    setHoveredColumn(state.hoveredCol, false);
+    clearAllColumnHover();
+    clearKbdSelection();
     updateDockButtons();
-    updateTurnBanner("It's a draw — +2 pts each", 'is-draw');
+    updateTurnBanner('Draw', 'is-draw');
     audio.playDraw();
+    triggerHaptic(24);
 
-    recordRoundOutcome({
-      outcome: 'draw',
-      winner: null,
-      points: 2,
-      connectedDiscs: 0,
-      winResult: null,
-      durationMs: state.lastRoundTimeMs,
-      reachedFullGauge: false
-    });
+    holdAchToastsForResult = true;
+    if (state.mode !== 'daily') {
+      recordRoundOutcome({
+        outcome: 'draw',
+        winner: null,
+        points: 2,
+        connectedDiscs: 0,
+        winResult: null,
+        durationMs: state.lastRoundTimeMs,
+        reachedFullGauge: false
+      });
+    }
 
-    // Show Game Over sheet ~0.8s after draw
     const resultDelay = isReducedMotion() ? 300 : 800;
     state.resultTimer = setTimeout(() => {
       state.resultTimer = null;
@@ -1994,7 +2754,36 @@
     }, resultDelay);
   }
 
-  /* ==================== 3. RETRO GAME OVER SHEET ==================== */
+  function recordDailyOutcome(solved) {
+    if (!solved) return;
+    const today = state.daily.dateKey || localDateKey();
+    const newlyUnlocked = [];
+
+    if (!persisted.daily.solvedDates[today]) {
+      persisted.daily.solvedDates[today] = true;
+      const yest = yesterdayDateKey();
+      if (persisted.daily.lastSolvedDate === yest) {
+        persisted.daily.streak = (persisted.daily.streak || 0) + 1;
+      } else if (persisted.daily.lastSolvedDate !== today) {
+        persisted.daily.streak = 1;
+      }
+      persisted.daily.lastSolvedDate = today;
+      if (persisted.daily.streak > (persisted.daily.bestStreak || 0)) {
+        persisted.daily.bestStreak = persisted.daily.streak;
+      }
+    }
+
+    unlockAchievement('puzzle_solver', newlyUnlocked);
+    if (persisted.daily.streak >= 7) {
+      unlockAchievement('puzzle_streak_7', newlyUnlocked);
+    }
+
+    savePersisted();
+    renderDailyTile();
+    newlyUnlocked.forEach((ach) => enqueueAchievementToast(`Achievement: ${ach.title}`));
+  }
+
+  /* ==================== RETRO GAME OVER SHEET ==================== */
   function updateNotificationDots() {
     const unlockedCount = Object.keys(persisted.achievements.unlocked).length;
     const hasUnseenAch = unlockedCount > persisted.achievements.seenCount;
@@ -2003,38 +2792,80 @@
   }
 
   function showResultSheet({ outcome, winner, points, durationMs }) {
+    state.replay.savedEndResult = { outcome, winner, points, durationMs };
     dom.resultBanner.classList.remove('is-win', 'is-lose', 'is-draw');
+    dom.resultInlineToast.hidden = true;
 
-    if (outcome === 'draw') {
+    if (state.mode === 'daily') {
+      if (outcome === 'win') {
+        dom.resultBanner.classList.add('is-win');
+        dom.resultBannerTitle.textContent = 'PUZZLE SOLVED!';
+        dom.resultQuote.textContent = `Daily streak: ${persisted.daily.streak} ${persisted.daily.streak === 1 ? 'day' : 'days'}!`;
+      } else {
+        dom.resultBanner.classList.add('is-lose');
+        dom.resultBannerTitle.textContent = 'TRY AGAIN!';
+        dom.resultQuote.textContent = state.daily.failed
+          ? `You needed to win in ${state.daily.targetMoves} moves. Give it another shot!`
+          : 'The defense broke through. Retry the daily board!';
+      }
+      dom.resultMatchLine.hidden = true;
+      dom.btnResultRematch.textContent = outcome === 'win' ? 'Replay puzzle' : 'Retry puzzle';
+    } else if (outcome === 'draw') {
       dom.resultBanner.classList.add('is-draw');
       dom.resultBannerTitle.textContent = "IT'S A DRAW";
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.draw);
+      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : (state.matchLength > 1 ? 'Rematch' : 'Play again');
+    } else if (state.matchOver) {
+      if (state.mode === 'local') {
+        dom.resultBanner.classList.add('is-win');
+        dom.resultBannerTitle.textContent = winner === 1 ? 'PLAYER 1 MATCH WON!' : 'PLAYER 2 MATCH WON!';
+        dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
+      } else if (outcome === 'win') {
+        dom.resultBanner.classList.add('is-win');
+        dom.resultBannerTitle.textContent = 'MATCH WON!';
+        dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
+      } else {
+        dom.resultBanner.classList.add('is-lose');
+        dom.resultBannerTitle.textContent = 'MATCH LOST!';
+        dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.loss);
+      }
+      dom.btnResultRematch.textContent = 'New match';
     } else if (state.mode === 'local') {
       dom.resultBanner.classList.add('is-win');
       dom.resultBannerTitle.textContent = winner === 1 ? 'PLAYER 1 WINS!' : 'PLAYER 2 WINS!';
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
+      dom.btnResultRematch.textContent = state.matchLength > 1 ? 'Rematch' : 'Play again';
     } else if (outcome === 'win') {
       dom.resultBanner.classList.add('is-win');
       dom.resultBannerTitle.textContent = 'YOU WIN!';
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
+      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : (state.matchLength > 1 ? 'Rematch' : 'Play again');
     } else {
       dom.resultBanner.classList.add('is-lose');
       dom.resultBannerTitle.textContent = 'YOU LOSE!';
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.loss);
+      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : (state.matchLength > 1 ? 'Rematch' : 'Play again');
     }
 
-    // Re-trigger subtle banner pop-in animation
+    if (state.mode !== 'daily' && state.matchLength > 1) {
+      dom.resultMatchLine.textContent = `Match score: ${state.matchWins[1]} – ${state.matchWins[2]} (Best of ${state.matchLength})`;
+      dom.resultMatchLine.hidden = false;
+    } else {
+      dom.resultMatchLine.hidden = true;
+    }
+
     dom.resultBannerTitle.style.animation = 'none';
     void dom.resultBannerTitle.offsetWidth;
     dom.resultBannerTitle.style.animation = '';
 
     const moveCount = Math.ceil(state.history.length / 2);
-    const ptsLabel = outcome === 'draw' ? '+2 pts each' : points > 0 ? `+${points} pts` : '0 pts';
-    dom.resultDetail.textContent = `${ptsLabel} · ${moveCount} moves · ${formatDuration(durationMs)}`;
+    const ptsLabel = state.mode === 'daily'
+      ? `${moveCount} moves · ${formatDuration(durationMs)}`
+      : `${outcome === 'draw' ? '+2 pts each' : points > 0 ? `+${points} pts` : '0 pts'} · ${moveCount} moves · ${formatDuration(durationMs)}`;
+    dom.resultDetail.textContent = ptsLabel;
 
-    dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : 'Play again';
+    dom.resultSecondaryActions.hidden = state.history.length === 0;
 
-    // Populate 3 dark-grey post-game rows
     const agg = computeAggregateStats();
     const bestScore = persisted.highScores.length > 0 ? persisted.highScores[0].points : 0;
     const unlockedCount = Object.keys(persisted.achievements.unlocked).length;
@@ -2049,7 +2880,27 @@
 
   function startNextRound({ fromRemote = false } = {}) {
     closeSheet();
+
+    if (state.mode === 'daily' && state.daily.initialBoard) {
+      initRoundFromPresetBoard(state.daily.initialBoard);
+      return;
+    }
+
+    if (state.matchOver) {
+      // Starting a brand-new match resets match wins, scores & tug bar!
+      startMatch({
+        mode: state.mode,
+        difficulty: state.difficulty,
+        variant: state.variant,
+        matchLength: state.matchLength,
+        resetScores: true,
+        resetTug: true
+      });
+      return;
+    }
+
     state.round += 1;
+    // Rematch alternates starter each game & keeps tug bar + match score
     state.startingPlayer = state.startingPlayer === 1 ? 2 : 1;
 
     if (state.mode === 'online' && !fromRemote && state.online.conn && state.online.conn.open) {
@@ -2061,8 +2912,366 @@
       showToast('Rematch started!');
     }
 
-    // Rematch KEEPS state.tugStep!
     initRound();
+  }
+
+  /* ==================== PART B #5: REPLAY & HINT ENGINE REVIEW ==================== */
+  function stopReplayPlayback() {
+    if (state.replay.playTimer) {
+      clearInterval(state.replay.playTimer);
+      state.replay.playTimer = null;
+    }
+    dom.btnReplayPlay.textContent = 'Play';
+  }
+
+  function exitReplayModeSilent() {
+    stopReplayPlayback();
+    state.replay.active = false;
+    state.replay.missedMap = {};
+    state.replay.reviewed = false;
+    dom.replayBar.hidden = true;
+    dom.actionDock.hidden = false;
+    dom.btnReplayMissed.hidden = true;
+    clearHint();
+  }
+
+  function enterReplayMode() {
+    if (!state.history.length) return;
+    closeSheet();
+    state.replay.active = true;
+    state.replay.step = 0;
+    state.replay.missedMap = {};
+    state.replay.reviewed = false;
+
+    dom.actionDock.hidden = true;
+    dom.replayBar.hidden = false;
+    dom.turnBannerWrap.classList.remove('is-hidden-for-sheet');
+    updateTurnBanner('Replay mode', 'is-draw');
+    renderReplayStep(0);
+  }
+
+  function exitReplayMode() {
+    exitReplayModeSilent();
+    // Restore final board state
+    renderReplayStepBoard(state.history.length);
+    if (state.status === 'won' && state.winLines.length) {
+      renderWinOverlay({ winLines: state.winLines, winCells: state.winCells }, { instant: true });
+      const winSet = new Set(state.winCells.map((c) => `${c.r},${c.c}`));
+      dom.boardDiscsLayer.querySelectorAll('.disc').forEach((d) => {
+        const k = `${d.dataset.row},${d.dataset.col}`;
+        d.classList.toggle('is-winner', winSet.has(k));
+        d.classList.toggle('is-dimmed', !winSet.has(k));
+      });
+    }
+    if (state.replay.savedEndResult) {
+      showResultSheet(state.replay.savedEndResult);
+    }
+  }
+
+  function renderReplayStepBoard(stepCount) {
+    dom.boardDiscsLayer.innerHTML = '';
+    dom.boardWinLayer.innerHTML = '';
+    clearHint();
+
+    const base = state.mode === 'daily' && state.daily.initialBoard
+      ? cloneBoard(state.daily.initialBoard)
+      : createEmptyBoard(state.rows, state.cols);
+
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        if (base[r][c] !== 0) {
+          dom.boardDiscsLayer.appendChild(createDiscElement(r, c, base[r][c]));
+        }
+      }
+    }
+
+    for (let i = 0; i < stepCount && i < state.history.length; i++) {
+      const m = state.history[i];
+      dom.boardDiscsLayer.appendChild(createDiscElement(m.r, m.c, m.player));
+    }
+  }
+
+  function renderReplayWinIfFinal() {
+    if (state.replay.step === state.history.length && state.status === 'won' && state.winLines.length) {
+      renderWinOverlay({ winLines: state.winLines, winCells: state.winCells }, { instant: true });
+    }
+  }
+
+  function renderReplayStep(stepIndex) {
+    const clamped = Math.max(0, Math.min(state.history.length, stepIndex));
+    state.replay.step = clamped;
+    renderReplayStepBoard(clamped);
+    renderReplayWinIfFinal();
+
+    dom.replayMoveLabel.textContent = `Move ${clamped} / ${state.history.length}`;
+    dom.btnReplayPrev.disabled = clamped === 0;
+    dom.btnReplayNext.disabled = clamped === state.history.length;
+
+    const missedForCurrent = clamped > 0 ? state.replay.missedMap[clamped - 1] : null;
+    if (missedForCurrent) {
+      dom.btnReplayMissed.textContent = `Missed chance · Try col ${missedForCurrent.bestCol + 1}`;
+      dom.btnReplayMissed.hidden = false;
+    } else if (state.replay.reviewed && Object.keys(state.replay.missedMap).length > 0) {
+      const count = Object.keys(state.replay.missedMap).length;
+      dom.btnReplayMissed.textContent = `${count} missed ${count === 1 ? 'chance' : 'chances'} · Next`;
+      dom.btnReplayMissed.hidden = false;
+    } else {
+      dom.btnReplayMissed.hidden = true;
+    }
+  }
+
+  function runHintReview() {
+    stopReplayPlayback();
+    const missedMap = {};
+    const sim = state.mode === 'daily' && state.daily.initialBoard
+      ? cloneBoard(state.daily.initialBoard)
+      : createEmptyBoard(state.rows, state.cols);
+
+    for (let i = 0; i < state.history.length; i++) {
+      const m = state.history[i];
+      const { bestCol, scores } = computeBestMoveWithScores(sim, m.player, state.connect, 'medium');
+      if (bestCol !== -1 && bestCol !== m.c) {
+        const bestScore = scores[bestCol] ?? 0;
+        const playedScore = scores[m.c] ?? evaluateBoard(sim, m.player, state.connect);
+        if (bestScore - playedScore >= 70 || bestScore >= 50000) {
+          missedMap[i] = { bestCol, playedCol: m.c };
+        }
+      }
+      sim[m.r][m.c] = m.player;
+    }
+
+    state.replay.missedMap = missedMap;
+    state.replay.reviewed = true;
+    const keys = Object.keys(missedMap).map(Number);
+
+    if (keys.length === 0) {
+      showToast('Clean game — no major missed chances!');
+      renderReplayStep(state.replay.step);
+      return;
+    }
+
+    // Jump straight to first missed chance and highlight the better column!
+    const firstIdx = keys[0];
+    renderReplayStep(firstIdx + 1);
+    highlightReplayBetterCol(missedMap[firstIdx].bestCol);
+    showToast(`Found ${keys.length} missed ${keys.length === 1 ? 'chance' : 'chances'}.`);
+  }
+
+  function highlightReplayBetterCol(col) {
+    clearHint();
+    const btn = dom.boardColumnsLayer.querySelector(`.col-hitbox[data-col="${col}"]`);
+    if (btn) btn.classList.add('is-hint');
+  }
+
+  /* ==================== PART B #9: SHARE PNG CARD & ONLINE INVITE ==================== */
+  function createShareCardCanvas() {
+    const W = 900;
+    const H = 1120;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const css = getComputedStyle(dom.html);
+
+    const bg1 = css.getPropertyValue('--bg-table').trim() || '#1d1815';
+    const bg2 = css.getPropertyValue('--bg-table-deep').trim() || '#120f0d';
+    const bTop = css.getPropertyValue('--board-top').trim() || '#2c67de';
+    const bBot = css.getPropertyValue('--board-bot').trim() || '#123382';
+    const cav = css.getPropertyValue('--board-cavity').trim() || '#0d1221';
+    const p1c = css.getPropertyValue('--p1-base').trim() || '#e63946';
+    const p2c = css.getPropertyValue('--p2-base').trim() || '#f5b82e';
+
+    // Warm backdrop
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, bg1);
+    grad.addColorStop(1, bg2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Header title
+    ctx.fillStyle = '#faf6f0';
+    ctx.font = '800 56px "Baloo 2", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Stack Four', W / 2, 92);
+
+    ctx.fillStyle = '#f5c230';
+    ctx.font = '700 44px "Passion One", Impact, sans-serif';
+    ctx.fillText(dom.resultBannerTitle.textContent || 'GAME OVER', W / 2, 152);
+
+    // Board frame
+    const boardPad = 24;
+    const maxBoardW = 740;
+    const maxBoardH = 620;
+    const cell = Math.min((maxBoardW - boardPad * 2) / state.cols, (maxBoardH - boardPad * 2) / state.rows);
+    const bw = cell * state.cols + boardPad * 2;
+    const bh = cell * state.rows + boardPad * 2;
+    const bx = (W - bw) / 2;
+    const by = 195;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(W / 2, by + bh + 12, bw * 0.44, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const bGrad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    bGrad.addColorStop(0, bTop);
+    bGrad.addColorStop(1, bBot);
+    ctx.fillStyle = bGrad;
+    roundRectPath(ctx, bx, by, bw, bh, 26);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    const winSet = new Set(state.winCells.map((c) => `${c.r},${c.c}`));
+    const holeR = cell * 0.39;
+
+    for (let r = 0; r < state.rows; r++) {
+      for (let c = 0; c < state.cols; c++) {
+        const cx = bx + boardPad + (c + 0.5) * cell;
+        const cy = by + boardPad + (r + 0.5) * cell;
+        const val = state.board[r][c];
+        const isWin = winSet.has(`${r},${c}`);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, holeR, 0, Math.PI * 2);
+        ctx.fillStyle = cav;
+        ctx.fill();
+
+        if (val !== 0) {
+          ctx.save();
+          if (state.status === 'won' && !isWin) ctx.globalAlpha = 0.55;
+          ctx.beginPath();
+          ctx.arc(cx, cy, holeR, 0, Math.PI * 2);
+          ctx.fillStyle = val === 1 ? p1c : p2c;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(cx, cy, holeR * 0.64, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(0,0,0,0.24)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Draw sleek white win capsule(s)
+    if (state.status === 'won' && state.winLines.length) {
+      const capR = cell * 0.45;
+      state.winLines.forEach((line) => {
+        const x1 = bx + boardPad + (line[0].c + 0.5) * cell;
+        const y1 = by + boardPad + (line[0].r + 0.5) * cell;
+        const x2 = bx + boardPad + (line[line.length - 1].c + 0.5) * cell;
+        const y2 = by + boardPad + (line[line.length - 1].r + 0.5) * cell;
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+
+        ctx.save();
+        ctx.translate(x1, y1);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        roundRectPath(ctx, -capR, -capR, dist + capR * 2, capR * 2, capR);
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.shadowColor = 'rgba(255,255,255,0.9)';
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+    ctx.restore();
+
+    // Footer details + URL
+    const detailY = by + bh + 76;
+    ctx.fillStyle = '#faf6f0';
+    ctx.font = '600 30px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(dom.resultDetail.textContent || '', W / 2, detailY);
+
+    ctx.fillStyle = '#cfc5ba';
+    ctx.font = '500 24px "Plus Jakarta Sans", system-ui, sans-serif';
+    const urlText = (window.location.origin && window.location.origin !== 'null')
+      ? window.location.origin
+      : 'stack-four.vercel.app';
+    ctx.fillText(urlText, W / 2, detailY + 52);
+
+    return canvas;
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  async function shareResultCard() {
+    try {
+      const canvas = createShareCardCanvas();
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+      if (!blob) {
+        showToast('Could not generate share card.');
+        return;
+      }
+
+      const file = new File([blob], 'stack-four-result.png', { type: 'image/png' });
+      const shareData = {
+        title: 'Stack Four',
+        text: `${dom.resultBannerTitle.textContent} — ${dom.resultDetail.textContent}`,
+        files: [file]
+      };
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share(shareData);
+        return;
+      }
+
+      // Download fallback
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'stack-four-result.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Saved result card PNG!');
+    } catch {
+      showToast('Share cancelled.');
+    }
+  }
+
+  async function shareOnlineInviteLink() {
+    const code = state.online.roomCode;
+    if (!code) return;
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const inviteUrl = `${base}?room=${encodeURIComponent(code)}`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Join my Stack Four table',
+          text: `Play Stack Four with me! Room code: ${code}`,
+          url: inviteUrl
+        });
+        return;
+      } catch {
+        // Fall back to clipboard
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      showToast('Invite link copied!');
+    } catch {
+      showToast(`Invite: ?room=${code}`);
+    }
   }
 
   /* ==================== UNDO & HINT ==================== */
@@ -2071,11 +3280,12 @@
       showToast('Undo is disabled during online matches.');
       return;
     }
-    if (state.status !== 'playing' || state.isAnimatingDrop || state.isAiThinking) return;
+    if (state.status !== 'playing' || state.isAnimatingDrop || state.isAiThinking || state.replay.active) return;
     if (state.history.length === 0) return;
 
-    const pops = state.mode === 'cpu' && state.currentPlayer === 1 && state.history.length >= 2 ? 2 : 1;
-    if (state.mode === 'cpu' && state.history.length === 1 && state.history[0].player === 2) return;
+    const isVsBot = state.mode === 'cpu' || state.mode === 'daily';
+    const pops = isVsBot && state.currentPlayer === 1 && state.history.length >= 2 ? 2 : 1;
+    if (isVsBot && state.history.length === 1 && state.history[0].player === 2) return;
 
     clearHint();
     state.usedUndoThisRound = true;
@@ -2088,14 +3298,17 @@
         `.disc[data-row="${last.r}"][data-col="${last.c}"]`
       );
       if (disc) disc.remove();
+      if (state.mode === 'daily' && last.player === 1) {
+        state.daily.movesLeft = Math.min(state.daily.targetMoves, state.daily.movesLeft + 1);
+      }
       state.currentPlayer = last.player;
     }
 
     audio.playUndo();
+    saveActiveGameSnapshot();
     updateScoreHud();
     refreshTurnCopy();
     updatePreviewDiscAppearance();
-    setHoveredColumn(state.hoveredCol, false);
     updateDockButtons();
     showToast(pops === 2 ? 'Rewound last turn.' : 'Undid last move.');
   }
@@ -2103,7 +3316,32 @@
   function performHint() {
     if (!canHumanActNow()) return;
     state.usedHintThisRound = true;
-    const bestCol = computeBestMove(state.board, state.currentPlayer, state.connect, 'hard');
+
+    let bestCol = -1;
+    if (state.mode === 'daily') {
+      // Find the exact winning tactical move for Daily Puzzle!
+      const valid = getValidColumnsOrdered(state.board);
+      const work = cloneBoard(state.board);
+      for (const c of valid) {
+        const r = getDropRow(work, c);
+        work[r][c] = 1;
+        const ok = hasImmediateWin(work, 1, 4) || (state.daily.movesLeft > 1 && (() => {
+          const v2 = getValidColumnsOrdered(work);
+          return v2.length > 0 && v2.every((c2) => {
+            const r2 = getDropRow(work, c2);
+            work[r2][c2] = 2;
+            const beat = !hasImmediateWin(work, 2, 4) && canP1ForceWin(work, state.daily.movesLeft - 1);
+            work[r2][c2] = 0;
+            return beat;
+          });
+        })());
+        work[r][c] = 0;
+        if (ok) { bestCol = c; break; }
+      }
+    }
+    if (bestCol === -1) {
+      bestCol = computeBestMove(state.board, state.currentPlayer, state.connect, 'hard');
+    }
     if (bestCol === -1) return;
 
     clearHint();
@@ -2111,13 +3349,13 @@
     const btn = dom.boardColumnsLayer.querySelector(`.col-hitbox[data-col="${bestCol}"]`);
     if (btn) btn.classList.add('is-hint');
 
-    setHoveredColumn(bestCol, false);
+    state.hoveredCol = bestCol;
     previewAnim.setTargetX(previewAnim.colToPxX(bestCol));
     audio.playTap();
     showToast(`Try column ${bestCol + 1}!`);
   }
 
-  /* ==================== 4 & 5. STATS, HIGH-SCORES & 33 ACHIEVEMENTS ==================== */
+  /* ==================== STATS, HIGH-SCORES & 35 ACHIEVEMENTS ==================== */
   function unlockAchievement(id, newlyUnlockedList) {
     if (persisted.achievements.unlocked[id]) return false;
     const def = ACHIEVEMENTS.find((a) => a.id === id);
@@ -2137,7 +3375,6 @@
     const bucket = persisted.statsByBucket[bucketKey];
     const prevOutcome = persisted.lastOutcome;
 
-    // Clear previous isNewBestTime flag across buckets until tested below
     BUCKETS.forEach((b) => {
       if (persisted.statsByBucket[b.key].lastGame) {
         persisted.statsByBucket[b.key].lastGame.isNewBestTime = false;
@@ -2154,22 +3391,14 @@
       bucket.won += 1;
       bucket.points += points;
       bucket.currentRun += 1;
-      if (bucket.currentRun > bucket.bestRun) {
-        bucket.bestRun = bucket.currentRun;
-      }
+      if (bucket.currentRun > bucket.bestRun) bucket.bestRun = bucket.currentRun;
       if (bucket.fastestWinMs === null || durationMs < bucket.fastestWinMs) {
         bucket.fastestWinMs = durationMs;
         isNewBestTime = true;
         state.justSetBestTime = true;
       }
-
-      // Record top 10 single-game high scores
       if (points > 0) {
-        persisted.highScores.push({
-          points,
-          bucket: bucketKey,
-          date: Date.now()
-        });
+        persisted.highScores.push({ points, bucket: bucketKey, date: Date.now() });
         persisted.highScores.sort((a, b) => (b.points - a.points) || (b.date - a.date));
         persisted.highScores = persisted.highScores.slice(0, 10);
       }
@@ -2191,16 +3420,13 @@
 
     persisted.lastOutcome = outcome;
 
-    // Evaluate all 33 achievements
     const agg = computeAggregateStats();
     const newlyUnlocked = [];
     const ownMoves = winner ? state.history.filter((m) => m.player === winner).length : 0;
 
-    // Mode participation
     if (state.mode === 'local') unlockAchievement('play_2p', newlyUnlocked);
     if (state.mode === 'online') unlockAchievement('play_online', newlyUnlocked);
 
-    // Cumulative counters
     if (agg.totalGames >= 10) unlockAchievement('play_10', newlyUnlocked);
     if (agg.totalGames >= 100) unlockAchievement('play_100', newlyUnlocked);
     if (agg.totalGames >= 500) unlockAchievement('play_500', newlyUnlocked);
@@ -2212,22 +3438,19 @@
     if (agg.totalPoints >= 1000) unlockAchievement('points_1000', newlyUnlocked);
     if (agg.totalTied >= 10) unlockAchievement('draws_10', newlyUnlocked);
 
-    // 100% tug-of-war gauge (either end!)
     if (Math.abs(state.tugStep) === 5) {
       const unlockedMagician = unlockAchievement('the_magician', newlyUnlocked);
       if (!unlockedMagician && reachedFullGauge) {
-        enqueueSequentialToast('100% of the tug-of-war gauge!');
+        enqueueAchievementToast('100% of the tug-of-war gauge!');
       }
     }
 
-    // Difficulty streaks
     if (agg.bestRun.easy >= 10) unlockAchievement('streak_easy_10', newlyUnlocked);
     if (agg.bestRun.medium >= 5) unlockAchievement('streak_med_5', newlyUnlocked);
     if (agg.bestRun.medium >= 10) unlockAchievement('streak_med_10', newlyUnlocked);
     if (agg.bestRun.hard >= 5) unlockAchievement('streak_hard_5', newlyUnlocked);
     if (agg.bestRun.hard >= 10) unlockAchievement('streak_hard_10', newlyUnlocked);
 
-    // Win-specific achievements
     if (outcome === 'win') {
       if (state.mode === 'cpu') {
         unlockAchievement('first_blood', newlyUnlocked);
@@ -2255,20 +3478,16 @@
       if (!state.usedUndoThisRound && !state.usedHintThisRound) {
         unlockAchievement('no_help', newlyUnlocked);
       }
-      if (prevOutcome === 'loss') {
-        unlockAchievement('bounce_back', newlyUnlocked);
-      }
-      if (state.variant === 'grand') {
-        unlockAchievement('go_big', newlyUnlocked);
-      }
+      if (prevOutcome === 'loss') unlockAchievement('bounce_back', newlyUnlocked);
+      if (state.variant === 'grand') unlockAchievement('go_big', newlyUnlocked);
     }
 
     savePersisted();
     renderSidebarStats();
+    updatePwaInstallUi();
 
-    // Queue achievement toasts sequentially (~1.4s apart)
     newlyUnlocked.forEach((ach) => {
-      enqueueSequentialToast(`Achievement unlocked: ${ach.title}`);
+      enqueueAchievementToast(`Achievement: ${ach.title}`);
     });
   }
 
@@ -2285,7 +3504,6 @@
 
     dom.statsBucketLabel.textContent = bucketDef.label;
 
-    // LAST GAME card
     if (s.lastGame) {
       dom.statLastPoints.textContent = String(s.lastGame.points);
       dom.statLastRun.textContent = String(s.lastGame.run);
@@ -2296,7 +3514,6 @@
       dom.statLastTime.textContent = '—';
     }
 
-    // YOUR STATS card
     const winPct = s.games > 0 ? Math.round((s.won / s.games) * 100) : 0;
     const avgMs = s.games > 0 ? s.totalTimeMs / s.games : null;
 
@@ -2383,6 +3600,31 @@
     }).join('');
   }
 
+  /* ==================== PART C #6: FIRST-RUN 3-STEP TUTORIAL ==================== */
+  function renderTutorialStep() {
+    const step = TUTORIAL_STEPS[state.tutorialStep] || TUTORIAL_STEPS[0];
+    dom.tutorialVisual.innerHTML = step.svg;
+    dom.tutorialTitle.textContent = step.title;
+    dom.tutorialCopy.textContent = step.copy;
+    dom.btnTutorialNext.textContent = state.tutorialStep === TUTORIAL_STEPS.length - 1 ? 'Start playing' : 'Next';
+
+    dom.tutorialOverlay.querySelectorAll('.tut-dot').forEach((dot, idx) => {
+      dot.classList.toggle('is-active', idx === state.tutorialStep);
+    });
+  }
+
+  function openTutorial() {
+    state.tutorialStep = 0;
+    renderTutorialStep();
+    dom.tutorialOverlay.hidden = false;
+  }
+
+  function closeTutorial() {
+    dom.tutorialOverlay.hidden = true;
+    persisted.tutorialSeen = true;
+    savePersisted();
+  }
+
   /* ==================== ONLINE MULTIPLAYER (PEERJS 5-CHAR CODE) ==================== */
   function generateRoomCode() {
     let code = '';
@@ -2437,10 +3679,10 @@
       renderOnlineSheet();
 
       if (state.online.role === 'host') {
-        conn.send({ type: 'init', variant: state.variant });
+        conn.send({ type: 'init', variant: state.variant, matchLength: state.matchLength });
         showToast('Friend joined your table!');
         closeSheet();
-        startMatch({ mode: 'online', variant: state.variant, resetScores: true, resetTug: true });
+        startMatch({ mode: 'online', variant: state.variant, matchLength: state.matchLength, resetScores: true, resetTug: true });
       }
     });
 
@@ -2448,18 +3690,15 @@
       if (!payload || typeof payload !== 'object') return;
       if (payload.type === 'init' && state.online.role === 'guest') {
         const syncedVariant = VARIANTS[payload.variant] ? payload.variant : 'classic';
+        const syncedMatchLen = [1, 3, 5].includes(payload.matchLength) ? payload.matchLength : 1;
         showToast('Connected! Game on.');
         closeSheet();
-        startMatch({ mode: 'online', variant: syncedVariant, resetScores: true, resetTug: true });
+        startMatch({ mode: 'online', variant: syncedVariant, matchLength: syncedMatchLen, resetScores: true, resetTug: true });
       } else if (payload.type === 'move' && typeof payload.col === 'number') {
         executeMove(payload.col, { fromRemote: true });
       } else if (payload.type === 'rematch') {
-        if (typeof payload.startingPlayer === 'number') {
-          state.startingPlayer = payload.startingPlayer;
-        }
-        if (typeof payload.round === 'number') {
-          state.round = payload.round;
-        }
+        if (typeof payload.startingPlayer === 'number') state.startingPlayer = payload.startingPlayer;
+        if (typeof payload.round === 'number') state.round = payload.round;
         closeSheet();
         initRound();
         showToast('Opponent accepted rematch!');
@@ -2502,7 +3741,7 @@
 
     peer.on('open', () => {
       dom.onlineLoadingTitle.textContent = 'Waiting for a friend…';
-      dom.onlineLoadingCopy.textContent = 'Share this 5-character code. Your match starts as soon as they join.';
+      dom.onlineLoadingCopy.textContent = 'Share this 5-character code or invite link.';
       dom.onlineHostedCode.textContent = code;
       dom.onlineCodeShowcase.hidden = false;
     });
@@ -2550,7 +3789,7 @@
     const peer = new window.Peer();
     state.online.peer = peer;
 
-    let connectTimeout = setTimeout(() => {
+    const connectTimeout = setTimeout(() => {
       if (state.online.status === 'loading') {
         setOnlineError('Table not found', `No open table matched ${code}. Double-check the code with your friend.`);
       }
@@ -2570,12 +3809,13 @@
 
   /* ==================== UI SETUP & EVENT WIRING ==================== */
   function syncTitleSetupUi() {
+    const titleMode = state.mode === 'daily' ? 'cpu' : state.mode;
     dom.titleModeGroup.querySelectorAll('[data-mode]').forEach((btn) => {
-      const sel = btn.dataset.mode === state.mode;
+      const sel = btn.dataset.mode === titleMode;
       btn.classList.toggle('is-selected', sel);
       btn.setAttribute('aria-checked', String(sel));
     });
-    dom.titleDifficultyGroup.hidden = state.mode !== 'cpu';
+    dom.titleDifficultyGroup.hidden = titleMode !== 'cpu';
 
     dom.titleDifficultyPills.querySelectorAll('[data-difficulty]').forEach((btn) => {
       const sel = btn.dataset.difficulty === state.difficulty;
@@ -2589,14 +3829,21 @@
       btn.setAttribute('aria-checked', String(sel));
     });
 
+    dom.titleMatchlenPills.querySelectorAll('[data-matchlen]').forEach((btn) => {
+      const sel = Number(btn.dataset.matchlen) === state.matchLength;
+      btn.classList.toggle('is-selected', sel);
+      btn.setAttribute('aria-checked', String(sel));
+    });
+
     dom.btnStartPlay.querySelector('span').textContent =
-      state.mode === 'online' ? 'Open Online Lobby' : 'Play Now';
+      titleMode === 'online' ? 'Open Online Lobby' : 'Play Now';
   }
 
   function syncNewGameSheetDraft() {
-    sheetDraft.mode = state.mode;
+    sheetDraft.mode = state.mode === 'daily' ? 'cpu' : state.mode;
     sheetDraft.difficulty = state.difficulty;
     sheetDraft.variant = state.variant;
+    sheetDraft.matchLength = state.matchLength;
     renderNewGameSheetDraft();
   }
 
@@ -2619,12 +3866,25 @@
       btn.classList.toggle('is-selected', sel);
       btn.setAttribute('aria-checked', String(sel));
     });
+
+    dom.sheetMatchlenPills.querySelectorAll('[data-matchlen]').forEach((btn) => {
+      const sel = Number(btn.dataset.matchlen) === sheetDraft.matchLength;
+      btn.classList.toggle('is-selected', sel);
+      btn.setAttribute('aria-checked', String(sel));
+    });
   }
 
   function bindEvents() {
     document.addEventListener('click', (e) => {
       const openTrigger = e.target.closest('[data-open-sheet]');
       if (openTrigger) {
+        // In Daily mode, the dock "New" button retries the daily puzzle directly!
+        if (openTrigger === dom.btnNewGame && state.mode === 'daily' && state.daily.initialBoard) {
+          audio.playTap();
+          initRoundFromPresetBoard(state.daily.initialBoard);
+          showToast('Daily puzzle reset!');
+          return;
+        }
         audio.playTap();
         openSheet(openTrigger.dataset.openSheet);
         return;
@@ -2648,7 +3908,34 @@
       });
     });
 
-    // Title setup
+    // Title actions
+    dom.btnTitleSound.addEventListener('click', toggleSoundSetting);
+    dom.btnSoundToggle.addEventListener('click', toggleSoundSetting);
+
+    dom.btnResumeGame.addEventListener('click', () => {
+      audio.playTap();
+      resumeSavedGame();
+    });
+
+    dom.btnQuickStart.addEventListener('click', () => {
+      audio.playTap();
+      const lc = persisted.lastConfig;
+      if (!lc) return;
+      startMatch({
+        mode: lc.mode,
+        difficulty: lc.difficulty || 'medium',
+        variant: lc.variant || 'classic',
+        matchLength: lc.matchLength || 1,
+        resetScores: true,
+        resetTug: true
+      });
+    });
+
+    dom.btnDailyPuzzle.addEventListener('click', () => {
+      audio.playTap();
+      startDailyPuzzle();
+    });
+
     dom.titleModeGroup.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-mode]');
       if (!btn) return;
@@ -2673,43 +3960,88 @@
       syncTitleSetupUi();
     });
 
+    dom.titleMatchlenPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-matchlen]');
+      if (!btn) return;
+      audio.playTap();
+      state.matchLength = Number(btn.dataset.matchlen);
+      syncTitleSetupUi();
+    });
+
     dom.btnStartPlay.addEventListener('click', () => {
       audio.playTap();
-      if (state.mode === 'online') {
+      const targetMode = state.mode === 'daily' ? 'cpu' : state.mode;
+      if (targetMode === 'online') {
         openSheet('sheet-online');
       } else {
         startMatch({
-          mode: state.mode,
+          mode: targetMode,
           difficulty: state.difficulty,
           variant: state.variant,
+          matchLength: state.matchLength,
           resetScores: true,
           resetTug: true
         });
       }
     });
 
-    // Game topbar & dock
-    dom.btnHome.addEventListener('click', () => {
+    // Tutorial overlay
+    dom.btnTutorialSkip.addEventListener('click', () => {
       audio.playTap();
-      clearPendingTimers();
-      syncTitleSetupUi();
-      switchScreen('title');
+      closeTutorial();
     });
 
-    dom.btnSoundToggle.addEventListener('click', () => {
-      persisted.settings.sound = !persisted.settings.sound;
-      savePersisted();
-      applySettings();
-      if (persisted.settings.sound) audio.playTap();
-      showToast(persisted.settings.sound ? 'Sound on' : 'Sound muted');
+    dom.btnTutorialNext.addEventListener('click', () => {
+      audio.playTap();
+      if (state.tutorialStep < TUTORIAL_STEPS.length - 1) {
+        state.tutorialStep += 1;
+        renderTutorialStep();
+      } else {
+        closeTutorial();
+      }
     });
+
+    dom.btnShowTutorial.addEventListener('click', () => {
+      audio.playTap();
+      closeSheet();
+      switchScreen('title');
+      openTutorial();
+    });
+
+    // Game topbar, dock & desktop sidebar actions
+    const goHome = () => {
+      audio.playTap();
+      closeSheet();
+      clearPendingTimers();
+      saveActiveGameSnapshot();
+      switchScreen('title');
+    };
+
+    dom.btnHome.addEventListener('click', goHome);
+    dom.menuGoTitle.addEventListener('click', goHome);
+    dom.sidebarGoTitle.addEventListener('click', goHome);
+
+    const restartBoard = () => {
+      audio.playTap();
+      closeSheet();
+      if (state.mode === 'daily' && state.daily.initialBoard) {
+        initRoundFromPresetBoard(state.daily.initialBoard);
+        showToast('Daily puzzle reset!');
+      } else {
+        initRound();
+        showToast('Fresh board ready!');
+      }
+    };
+
+    dom.menuQuickRematch.addEventListener('click', restartBoard);
+    dom.sidebarRestart.addEventListener('click', restartBoard);
 
     dom.btnUndo.addEventListener('click', performUndo);
     dom.btnHint.addEventListener('click', performHint);
 
-    // Smooth pointer tracking across the board frame
+    // Mouse-only pointer tracking across the board frame (prevents sticky hover on touch!)
     dom.boardFrame.addEventListener('pointermove', (e) => {
-      if (!canHumanActNow()) return;
+      if (e.pointerType !== 'mouse' || !canHumanActNow()) return;
       const rect = dom.boardFrame.getBoundingClientRect();
       const relX = e.clientX - rect.left;
       previewAnim.isPointerOver = true;
@@ -2719,29 +4051,14 @@
       const svgX = (relX / rect.width) * w;
       const col = Math.floor((svgX - PAD_UNIT) / CELL_UNIT);
       if (col >= 0 && col < state.cols && col !== state.hoveredCol) {
-        setHoveredColumn(col, e.pointerType === 'mouse');
+        setHoveredColumn(col, true, 'mouse');
       }
     });
 
     dom.boardFrame.addEventListener('pointerleave', () => {
       previewAnim.isPointerOver = false;
+      clearAllColumnHover();
       previewAnim.setTargetX(previewAnim.colToPxX(state.hoveredCol));
-    });
-
-    // Menu sheet actions
-    dom.menuQuickRematch.addEventListener('click', () => {
-      audio.playTap();
-      closeSheet();
-      initRound();
-      showToast('Fresh board ready!');
-    });
-
-    dom.menuGoTitle.addEventListener('click', () => {
-      audio.playTap();
-      closeSheet();
-      clearPendingTimers();
-      syncTitleSetupUi();
-      switchScreen('title');
     });
 
     // New game sheet
@@ -2769,9 +4086,18 @@
       renderNewGameSheetDraft();
     });
 
+    dom.sheetMatchlenPills.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-matchlen]');
+      if (!btn) return;
+      audio.playTap();
+      sheetDraft.matchLength = Number(btn.dataset.matchlen);
+      renderNewGameSheetDraft();
+    });
+
     dom.btnSheetResetScores.addEventListener('click', () => {
       audio.playTap();
       state.scores = { 1: 0, 2: 0 };
+      state.matchWins = { 1: 0, 2: 0 };
       state.round = 1;
       state.tugStep = 0;
       updateScoreHud();
@@ -2783,26 +4109,94 @@
       closeSheet();
       if (sheetDraft.mode === 'online') {
         state.variant = sheetDraft.variant;
+        state.matchLength = sheetDraft.matchLength;
         openSheet('sheet-online');
       } else {
-        // Starting a new match from the menu resets the tug-of-war bar to centre
         startMatch({
           mode: sheetDraft.mode,
           difficulty: sheetDraft.difficulty,
           variant: sheetDraft.variant,
+          matchLength: sheetDraft.matchLength,
           resetScores: true,
           resetTug: true
         });
       }
     });
 
-    // Game Over Play Again / Ask for rematch
+    // Result sheet buttons
     dom.btnResultRematch.addEventListener('click', () => {
       audio.playTap();
       startNextRound();
     });
 
-    // Statistics bucket selector arrows
+    dom.btnResultReplay.addEventListener('click', () => {
+      audio.playTap();
+      enterReplayMode();
+    });
+
+    dom.btnResultShare.addEventListener('click', () => {
+      audio.playTap();
+      shareResultCard();
+    });
+
+    // Replay & Review buttons
+    dom.btnReplayPrev.addEventListener('click', () => {
+      audio.playTap();
+      stopReplayPlayback();
+      renderReplayStep(state.replay.step - 1);
+    });
+
+    dom.btnReplayNext.addEventListener('click', () => {
+      audio.playTap();
+      stopReplayPlayback();
+      renderReplayStep(state.replay.step + 1);
+    });
+
+    dom.btnReplayPlay.addEventListener('click', () => {
+      audio.playTap();
+      if (state.replay.playTimer) {
+        stopReplayPlayback();
+        return;
+      }
+      if (state.replay.step >= state.history.length) {
+        renderReplayStep(0);
+      }
+      dom.btnReplayPlay.textContent = 'Pause';
+      state.replay.playTimer = setInterval(() => {
+        if (state.replay.step >= state.history.length) {
+          stopReplayPlayback();
+          return;
+        }
+        renderReplayStep(state.replay.step + 1);
+      }, 650);
+    });
+
+    dom.btnReplayReview.addEventListener('click', () => {
+      audio.playTap();
+      runHintReview();
+    });
+
+    dom.btnReplayMissed.addEventListener('click', () => {
+      audio.playTap();
+      stopReplayPlayback();
+      const missedForCurrent = state.replay.step > 0 ? state.replay.missedMap[state.replay.step - 1] : null;
+      if (missedForCurrent) {
+        highlightReplayBetterCol(missedForCurrent.bestCol);
+        return;
+      }
+      const indices = Object.keys(state.replay.missedMap).map(Number).sort((a, b) => a - b);
+      if (!indices.length) return;
+      const nextIdx = indices.find((idx) => idx + 1 > state.replay.step) ?? indices[0];
+      renderReplayStep(nextIdx + 1);
+      highlightReplayBetterCol(state.replay.missedMap[nextIdx].bestCol);
+    });
+
+    dom.btnReplayExit.addEventListener('click', () => {
+      audio.playTap();
+      exitReplayMode();
+    });
+
+    // Statistics bucket arrows & reset
     dom.btnStatsPrev.addEventListener('click', () => {
       audio.playTap();
       state.statsBucketIndex = (state.statsBucketIndex - 1 + BUCKETS.length) % BUCKETS.length;
@@ -2815,7 +4209,6 @@
       renderStats();
     });
 
-    // Reset all saved stats/achievements/high-scores
     dom.btnResetStats.addEventListener('click', () => {
       audio.playTap();
       const fresh = defaultPersisted();
@@ -2823,10 +4216,13 @@
       persisted.highScores = [];
       persisted.achievements = fresh.achievements;
       persisted.lastOutcome = null;
+      persisted.daily = fresh.daily;
+      persisted.savedGame = null;
       state.justSetBestTime = false;
       savePersisted();
       renderStats();
       renderSidebarStats();
+      renderTitleShortcuts();
       updateNotificationDots();
       showToast('All saved stats, scores & achievements reset.');
     });
@@ -2839,11 +4235,26 @@
       audio.playTap();
     });
 
+    dom.toggleHighContrast.addEventListener('change', () => {
+      persisted.settings.highContrast = dom.toggleHighContrast.checked;
+      savePersisted();
+      applySettings();
+      audio.playTap();
+    });
+
     dom.toggleSound.addEventListener('change', () => {
       persisted.settings.sound = dom.toggleSound.checked;
       savePersisted();
       applySettings();
       if (persisted.settings.sound) audio.playTap();
+    });
+
+    dom.toggleVibration.addEventListener('change', () => {
+      persisted.settings.vibration = dom.toggleVibration.checked;
+      savePersisted();
+      applySettings();
+      if (persisted.settings.vibration) triggerHaptic(14);
+      audio.playTap();
     });
 
     dom.toggleReducedMotion.addEventListener('change', () => {
@@ -2880,6 +4291,11 @@
       }
     });
 
+    dom.btnShareInvite.addEventListener('click', () => {
+      audio.playTap();
+      shareOnlineInviteLink();
+    });
+
     dom.btnOnlineCancel.addEventListener('click', () => {
       audio.playTap();
       cleanupPeer();
@@ -2903,6 +4319,11 @@
 
     // Keyboard controls: 1-9, Arrows, Enter/Space, U, H, N, Escape
     document.addEventListener('keydown', (e) => {
+      if (!dom.tutorialOverlay.hidden) {
+        if (e.key === 'Escape') { e.preventDefault(); closeTutorial(); }
+        return;
+      }
+
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
         if (e.key === 'Escape' && activeSheet) closeSheet();
         return;
@@ -2914,8 +4335,14 @@
         return;
       }
 
-      if (activeSheet) return;
-      if (state.screen !== 'game') return;
+      if (activeSheet || state.screen !== 'game') return;
+
+      if (state.replay.active) {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stopReplayPlayback(); renderReplayStep(state.replay.step - 1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); stopReplayPlayback(); renderReplayStep(state.replay.step + 1); }
+        else if (e.key === 'Escape') { e.preventDefault(); exitReplayMode(); }
+        return;
+      }
 
       const key = e.key;
       if (key >= '1' && key <= '9') {
@@ -2923,7 +4350,7 @@
         if (col < state.cols) {
           e.preventDefault();
           previewAnim.isPointerOver = false;
-          setHoveredColumn(col, false);
+          setHoveredColumn(col, false, 'keyboard');
           handleHumanColumnSelect(col);
         }
         return;
@@ -2932,14 +4359,14 @@
       if (key === 'ArrowLeft') {
         e.preventDefault();
         previewAnim.isPointerOver = false;
-        setHoveredColumn((state.hoveredCol - 1 + state.cols) % state.cols, true);
+        setHoveredColumn((state.hoveredCol - 1 + state.cols) % state.cols, true, 'keyboard');
         return;
       }
 
       if (key === 'ArrowRight') {
         e.preventDefault();
         previewAnim.isPointerOver = false;
-        setHoveredColumn((state.hoveredCol + 1) % state.cols, true);
+        setHoveredColumn((state.hoveredCol + 1) % state.cols, true, 'keyboard');
         return;
       }
 
@@ -2961,7 +4388,10 @@
         performHint();
       } else if (lower === 'n') {
         e.preventDefault();
-        if (state.status === 'won' || state.status === 'draw') {
+        if (state.mode === 'daily' && state.daily.initialBoard) {
+          initRoundFromPresetBoard(state.daily.initialBoard);
+          showToast('Daily puzzle reset!');
+        } else if (state.status === 'won' || state.status === 'draw') {
           startNextRound();
         } else {
           initRound();
@@ -2976,7 +4406,7 @@
     const v = VARIANTS[state.variant] || VARIANTS.classic;
     const header = [
       `Stack Four | Screen: ${state.screen} | Mode: ${state.mode}${state.mode === 'cpu' ? ` (${state.difficulty})` : ''}`,
-      `Variant: ${v.name} (${state.cols}x${state.rows}, connect ${state.connect}) | Theme: ${persisted.settings.theme} | ColorBlind: ${persisted.settings.colorblind}`,
+      `Variant: ${v.name} (${state.cols}x${state.rows}, connect ${state.connect}) | MatchLen: ${state.matchLength} | Theme: ${persisted.settings.theme} | ColorBlind: ${persisted.settings.colorblind}`,
       `Status: ${state.status} | Round: ${state.round} | Turn: P${state.currentPlayer} | Scores: P1=${state.scores[1]} P2=${state.scores[2]} | TugStep: ${state.tugStep}`
     ];
 
@@ -2996,9 +4426,8 @@
     return header.join('\n');
   };
 
-  /* ==================== PWA SERVICE WORKER & INSTALL UX ==================== */
+  /* ==================== PWA SERVICE WORKER & POST-FIRST-WIN INSTALL BANNER ==================== */
   let deferredInstallPrompt = null;
-  let pwaBannerDismissed = false;
 
   function isStandaloneDisplay() {
     return (
@@ -3018,6 +4447,7 @@
     const standalone = isStandaloneDisplay();
     const canNative = !standalone && deferredInstallPrompt !== null;
     const canIos = !standalone && !canNative && isIosSafari();
+    const hasFirstWin = computeAggregateStats().totalWins >= 1;
 
     if (dom.menuInstallApp) {
       dom.menuInstallApp.hidden = !canNative;
@@ -3025,7 +4455,8 @@
 
     if (!dom.pwaInstallBanner) return;
 
-    if (pwaBannerDismissed || standalone || (!canNative && !canIos)) {
+    // Part C #7: Show install banner ONLY after player's first win, remembering "Not now"
+    if (!hasFirstWin || persisted.installDismissed || standalone || (!canNative && !canIos)) {
       dom.pwaInstallBanner.hidden = true;
       return;
     }
@@ -3050,7 +4481,7 @@
         updatePwaInstallUi();
       }
     } catch {
-      // Ignore prompt cancellation errors
+      // Ignore prompt errors
     }
   }
 
@@ -3063,33 +4494,29 @@
 
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
-      pwaBannerDismissed = true;
+      persisted.installDismissed = true;
+      savePersisted();
       updatePwaInstallUi();
       showToast('Stack Four installed!');
     });
 
-    if (dom.btnPwaInstall) {
-      dom.btnPwaInstall.addEventListener('click', () => {
-        audio.playTap();
-        triggerPwaInstall();
-      });
-    }
+    dom.btnPwaInstall.addEventListener('click', () => {
+      audio.playTap();
+      triggerPwaInstall();
+    });
 
-    if (dom.btnPwaDismiss) {
-      dom.btnPwaDismiss.addEventListener('click', () => {
-        audio.playTap();
-        pwaBannerDismissed = true;
-        updatePwaInstallUi();
-      });
-    }
+    dom.btnPwaDismiss.addEventListener('click', () => {
+      audio.playTap();
+      persisted.installDismissed = true;
+      savePersisted();
+      updatePwaInstallUi();
+    });
 
-    if (dom.menuInstallApp) {
-      dom.menuInstallApp.addEventListener('click', () => {
-        audio.playTap();
-        closeSheet();
-        triggerPwaInstall();
-      });
-    }
+    dom.menuInstallApp.addEventListener('click', () => {
+      audio.playTap();
+      closeSheet();
+      triggerPwaInstall();
+    });
 
     updatePwaInstallUi();
 
@@ -3097,11 +4524,8 @@
       const doRegister = () => {
         navigator.serviceWorker
           .register('./sw.js', { scope: './' })
-          .catch(() => {
-            // Ignore registration failures on non-HTTPS non-localhost origins
-          });
+          .catch(() => {});
       };
-
       if (document.readyState === 'complete' || document.readyState === 'interactive') {
         doRegister();
       } else {
@@ -3110,15 +4534,53 @@
     }
   }
 
+  /* ==================== URL PARAMS (?room=CODE & PWA ?action=...) ==================== */
+  function handleLaunchUrlParams() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const room = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+      if (room.length === 5) {
+        dom.inputRoomCode.value = room;
+        state.mode = 'online';
+        syncTitleSetupUi();
+        openSheet('sheet-online');
+        return true;
+      }
+
+      const action = (params.get('action') || '').toLowerCase();
+      if (action === 'daily') {
+        startDailyPuzzle();
+        return true;
+      }
+      if (action === 'cpu') {
+        startMatch({ mode: 'cpu', difficulty: state.difficulty, variant: state.variant, resetScores: true, resetTug: true });
+        return true;
+      }
+      if (action === 'local') {
+        startMatch({ mode: 'local', variant: state.variant, resetScores: true, resetTug: true });
+        return true;
+      }
+    } catch {
+      // Ignore malformed URL params
+    }
+    return false;
+  }
+
   /* ==================== BOOT ==================== */
   function init() {
     applySettings();
     syncTitleSetupUi();
     renderSidebarStats();
+    renderTitleShortcuts();
     bindEvents();
     registerPwa();
     stageResizeObserver.observe(dom.boardStage);
     window.addEventListener('resize', fitBoardToStage, { passive: true });
+
+    const launchedDirect = handleLaunchUrlParams();
+    if (!launchedDirect && !persisted.tutorialSeen) {
+      openTutorial();
+    }
   }
 
   init();

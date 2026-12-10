@@ -1,5 +1,5 @@
 // Stack Four Offline-Capable Service Worker
-const CACHE_NAME = 'stackfour-pwa-v3';
+const CACHE_NAME = 'stackfour-pwa-v4';
 const FONT_CACHE_NAME = 'stackfour-fonts-v1';
 
 const PRECACHE_ASSETS = [
@@ -8,12 +8,18 @@ const PRECACHE_ASSETS = [
   './style.css',
   './game.js',
   './manifest.json',
+  './how-to-play.html',
+  './about.html',
+  './privacy.html',
+  './offline.html',
+  './404.html',
   './icon-192.png?v=2',
   './icon-512.png?v=2',
   './maskable-512.png?v=2',
   './apple-touch-icon.png?v=2',
   './favicon.png?v=2',
-  './logo.png'
+  './logo.png',
+  './og-image.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -30,7 +36,7 @@ self.addEventListener('install', (event) => {
                 await cache.put(assetUrl, res);
               }
             } catch {
-              // Skip individual failures gracefully during dev
+              // Skip individual optional asset failures during dev
             }
           })
         );
@@ -95,24 +101,30 @@ self.addEventListener('fetch', (event) => {
   // Only intercept same-origin requests (leave PeerJS/external traffic untouched)
   if (url.origin !== self.location.origin) return;
 
-  // HTML navigations: Network-first with cached index.html fallback when offline
+  // HTML navigations: Network-first, fall back to cached page (so local games work offline)
+  // or offline.html if an uncached navigation fails while offline.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.ok && response.type === 'basic') {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
         })
         .catch(async () => {
-          const cached =
-            (await caches.match('./index.html')) ||
-            (await caches.match('./'));
+          const exactCached = await caches.match(request, { ignoreSearch: true });
+          if (exactCached) return exactCached;
+          const path = url.pathname;
+          if (path === '/' || path.endsWith('/') || path.endsWith('/index.html')) {
+            const appShell = (await caches.match('./index.html')) || (await caches.match('./'));
+            if (appShell) return appShell;
+          }
+          const offlinePage = await caches.match('./offline.html');
           return (
-            cached ||
-            new Response('Stack Four is offline and has not finished caching yet.', {
+            offlinePage ||
+            new Response('You are offline. Local games still work once cached.', {
               status: 503,
               headers: { 'Content-Type': 'text/plain; charset=utf-8' }
             })
