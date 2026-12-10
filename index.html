@@ -3,9 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#1a1614">
+  <meta name="theme-color" content="#1d1815">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stack Four">
   <meta name="description" content="Stack Four — A tactile tabletop Connect Four game with AI, Pass &amp; Play, and online room codes.">
   <title>Stack Four — Tabletop Arcade</title>
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 
   <!-- Fonts: Baloo 2 + Plus Jakarta Sans (Main Game), Passion One + Roboto Slab (Retro Sheets) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,49 +74,27 @@
             </button>
           </div>
 
-          <!-- Brand Wordmark + Animated 4-Disc Stack Logo -->
+          <!-- Brand Wordmark + Stack Four App Logo -->
           <div class="brand-lockup">
-            <div class="brand-logo" aria-hidden="true">
-              <svg viewBox="0 0 64 76" width="58" height="68" class="logo-stack-svg">
-                <defs>
-                  <radialGradient id="logo-gloss" cx="32%" cy="28%" r="70%">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
-                    <stop offset="55%" stop-color="#ffffff" stop-opacity="0.06"/>
-                    <stop offset="100%" stop-color="#000000" stop-opacity="0.32"/>
-                  </radialGradient>
-                </defs>
-                <!-- Contact shadow -->
-                <ellipse cx="32" cy="70" rx="22" ry="4.5" fill="rgba(0,0,0,0.45)"/>
-                <!-- 4 stacked glossy discs -->
-                <g class="logo-disc logo-disc-1">
-                  <ellipse cx="32" cy="60" rx="21" ry="9" class="logo-p1"/>
-                  <ellipse cx="32" cy="57" rx="21" ry="9" class="logo-p1-top"/>
-                  <ellipse cx="32" cy="57" rx="21" ry="9" fill="url(#logo-gloss)"/>
-                  <ellipse cx="32" cy="57" rx="13" ry="5" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="1.6"/>
-                </g>
-                <g class="logo-disc logo-disc-2">
-                  <ellipse cx="32" cy="46" rx="21" ry="9" class="logo-p2"/>
-                  <ellipse cx="32" cy="43" rx="21" ry="9" class="logo-p2-top"/>
-                  <ellipse cx="32" cy="43" rx="21" ry="9" fill="url(#logo-gloss)"/>
-                  <ellipse cx="32" cy="43" rx="13" ry="5" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="1.6"/>
-                </g>
-                <g class="logo-disc logo-disc-3">
-                  <ellipse cx="32" cy="32" rx="21" ry="9" class="logo-p1"/>
-                  <ellipse cx="32" cy="29" rx="21" ry="9" class="logo-p1-top"/>
-                  <ellipse cx="32" cy="29" rx="21" ry="9" fill="url(#logo-gloss)"/>
-                  <ellipse cx="32" cy="29" rx="13" ry="5" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="1.6"/>
-                </g>
-                <g class="logo-disc logo-disc-4">
-                  <ellipse cx="32" cy="18" rx="21" ry="9" class="logo-p2"/>
-                  <ellipse cx="32" cy="15" rx="21" ry="9" class="logo-p2-top"/>
-                  <ellipse cx="32" cy="15" rx="21" ry="9" fill="url(#logo-gloss)"/>
-                  <ellipse cx="32" cy="15" rx="13" ry="5" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="1.6"/>
-                </g>
-              </svg>
+            <div class="brand-logo">
+              <img src="./icon-192.png" alt="Stack Four logo" class="brand-logo-img" width="64" height="64">
             </div>
             <div class="brand-text">
               <h1 class="wordmark">Stack Four</h1>
               <p class="wordmark-tagline">Drop, line up, and claim the table.</p>
+            </div>
+          </div>
+
+          <!-- Dismissible PWA Install Banner (Android/Desktop native prompt or iOS Safari guide) -->
+          <div id="pwa-install-banner" class="pwa-install-banner" role="region" aria-label="Install Stack Four" hidden>
+            <img src="./icon-192.png" alt="" class="pwa-banner-icon" width="40" height="40" aria-hidden="true">
+            <div class="pwa-banner-copy">
+              <strong class="pwa-banner-title">Install Stack Four</strong>
+              <span id="pwa-banner-sub" class="pwa-banner-sub">Play full-screen &amp; offline from your home screen.</span>
+            </div>
+            <div class="pwa-banner-actions">
+              <button type="button" id="btn-pwa-install" class="pwa-install-btn">Install</button>
+              <button type="button" id="btn-pwa-dismiss" class="pwa-dismiss-btn" aria-label="Dismiss install banner">✕</button>
             </div>
           </div>
         </header>
@@ -522,6 +509,10 @@
       <button type="button" class="menu-item" data-open-sheet="sheet-help">
         <span class="menu-item-title">How to Play</span>
         <span class="menu-item-sub">Rules, scoring, and keyboard controls</span>
+      </button>
+      <button type="button" class="menu-item" id="menu-install-app" hidden>
+        <span class="menu-item-title">Install Stack Four App</span>
+        <span class="menu-item-sub">Add to your home screen for offline full-screen play</span>
       </button>
       <button type="button" class="menu-item menu-item-subtle" id="menu-go-title">
         <span class="menu-item-title">Back to Title Screen</span>

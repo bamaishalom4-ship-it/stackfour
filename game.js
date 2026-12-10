@@ -625,7 +625,14 @@
 
     // Menu buttons
     menuQuickRematch: $('menu-quick-rematch'),
-    menuGoTitle: $('menu-go-title')
+    menuInstallApp: $('menu-install-app'),
+    menuGoTitle: $('menu-go-title'),
+
+    // PWA Install Banner
+    pwaInstallBanner: $('pwa-install-banner'),
+    pwaBannerSub: $('pwa-banner-sub'),
+    btnPwaInstall: $('btn-pwa-install'),
+    btnPwaDismiss: $('btn-pwa-dismiss')
   };
 
   /* ==================== HELPERS & TIME FORMATTING ==================== */
@@ -2989,12 +2996,127 @@
     return header.join('\n');
   };
 
+  /* ==================== PWA SERVICE WORKER & INSTALL UX ==================== */
+  let deferredInstallPrompt = null;
+  let pwaBannerDismissed = false;
+
+  function isStandaloneDisplay() {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function isIosSafari() {
+    const ua = window.navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/.test(ua);
+    const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+    return isIos && isSafari;
+  }
+
+  function updatePwaInstallUi() {
+    const standalone = isStandaloneDisplay();
+    const canNative = !standalone && deferredInstallPrompt !== null;
+    const canIos = !standalone && !canNative && isIosSafari();
+
+    if (dom.menuInstallApp) {
+      dom.menuInstallApp.hidden = !canNative;
+    }
+
+    if (!dom.pwaInstallBanner) return;
+
+    if (pwaBannerDismissed || standalone || (!canNative && !canIos)) {
+      dom.pwaInstallBanner.hidden = true;
+      return;
+    }
+
+    dom.pwaInstallBanner.hidden = false;
+    if (canNative) {
+      dom.pwaBannerSub.textContent = 'Play full-screen & offline from your home screen.';
+      dom.btnPwaInstall.hidden = false;
+    } else {
+      dom.pwaBannerSub.textContent = 'Tap Share → "Add to Home Screen" for full-screen offline play.';
+      dom.btnPwaInstall.hidden = true;
+    }
+  }
+
+  async function triggerPwaInstall() {
+    if (!deferredInstallPrompt) return;
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        updatePwaInstallUi();
+      }
+    } catch {
+      // Ignore prompt cancellation errors
+    }
+  }
+
+  function registerPwa() {
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      updatePwaInstallUi();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      pwaBannerDismissed = true;
+      updatePwaInstallUi();
+      showToast('Stack Four installed!');
+    });
+
+    if (dom.btnPwaInstall) {
+      dom.btnPwaInstall.addEventListener('click', () => {
+        audio.playTap();
+        triggerPwaInstall();
+      });
+    }
+
+    if (dom.btnPwaDismiss) {
+      dom.btnPwaDismiss.addEventListener('click', () => {
+        audio.playTap();
+        pwaBannerDismissed = true;
+        updatePwaInstallUi();
+      });
+    }
+
+    if (dom.menuInstallApp) {
+      dom.menuInstallApp.addEventListener('click', () => {
+        audio.playTap();
+        closeSheet();
+        triggerPwaInstall();
+      });
+    }
+
+    updatePwaInstallUi();
+
+    if ('serviceWorker' in navigator) {
+      const doRegister = () => {
+        navigator.serviceWorker
+          .register('./sw.js', { scope: './' })
+          .catch(() => {
+            // Ignore registration failures on non-HTTPS non-localhost origins
+          });
+      };
+
+      if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        doRegister();
+      } else {
+        window.addEventListener('load', doRegister, { once: true });
+      }
+    }
+  }
+
   /* ==================== BOOT ==================== */
   function init() {
     applySettings();
     syncTitleSetupUi();
     renderSidebarStats();
     bindEvents();
+    registerPwa();
     stageResizeObserver.observe(dom.boardStage);
     window.addEventListener('resize', fitBoardToStage, { passive: true });
   }
