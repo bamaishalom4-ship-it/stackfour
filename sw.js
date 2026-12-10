@@ -1,5 +1,5 @@
 // Stack Four Offline-Capable Service Worker
-const CACHE_NAME = 'stackfour-pwa-v1';
+const CACHE_NAME = 'stackfour-pwa-v2';
 const FONT_CACHE_NAME = 'stackfour-fonts-v1';
 
 const PRECACHE_ASSETS = [
