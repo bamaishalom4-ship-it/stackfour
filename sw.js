@@ -1,5 +1,5 @@
 // Stack Four Offline-Capable Service Worker
-const CACHE_NAME = 'stackfour-pwa-v2';
+const CACHE_NAME = 'stackfour-pwa-v3';
 const FONT_CACHE_NAME = 'stackfour-fonts-v1';
 
 const PRECACHE_ASSETS = [
@@ -8,11 +8,11 @@ const PRECACHE_ASSETS = [
   './style.css',
   './game.js',
   './manifest.json',
-  './icon-192.png',
-  './icon-512.png',
-  './maskable-512.png',
-  './apple-touch-icon.png',
-  './favicon.png',
+  './icon-192.png?v=2',
+  './icon-512.png?v=2',
+  './maskable-512.png?v=2',
+  './apple-touch-icon.png?v=2',
+  './favicon.png?v=2',
   './logo.png'
 ];
 
