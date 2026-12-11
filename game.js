@@ -9,6 +9,8 @@
   /* ==================== CONSTANTS & CONFIGURATION ==================== */
   const STORAGE_KEY = 'stackfour.v2';
   const LEGACY_STORAGE_KEY = 'stackFour_v2_state';
+  const SESSION_TAB_KEY = 'stackfour.sessionTab';
+  const TABS = ['online', 'help', 'play', 'settings', 'more'];
   const PEER_PREFIX = 'stackfour-v2-';
   const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -161,8 +163,10 @@
         solvedDates: {},
         streak: 0,
         bestStreak: 0,
-        lastSolvedDate: null
+        lastSolvedDate: null,
+        visitedDate: null
       },
+      recentRooms: [],
       tutorialSeen: false,
       installDismissed: false
     };
@@ -211,8 +215,14 @@
           solvedDates: { ...(parsed.daily.solvedDates || {}) },
           streak: Number(parsed.daily.streak || 0),
           bestStreak: Number(parsed.daily.bestStreak || 0),
-          lastSolvedDate: parsed.daily.lastSolvedDate || null
+          lastSolvedDate: parsed.daily.lastSolvedDate || null,
+          visitedDate: parsed.daily.visitedDate || null
         };
+      }
+      if (Array.isArray(parsed.recentRooms)) {
+        base.recentRooms = parsed.recentRooms
+          .filter((r) => r && typeof r.code === 'string' && r.code.length === 5)
+          .slice(0, 5);
       }
       // If an older save already has played games, treat tutorial as seen so returning players aren't interrupted
       const hadPriorGames = BUCKETS.some((b) => base.statsByBucket[b.key].games > 0);
@@ -479,6 +489,9 @@
   /* ==================== SESSION GAME STATE ==================== */
   const state = {
     screen: 'title',
+    activeTab: 'play',
+    returnTab: 'play',
+    pendingInviteCode: null,
     mode: 'cpu',     // 'cpu' | 'local' | 'online' | 'daily'
     difficulty: 'medium',
     variant: 'classic',
@@ -566,8 +579,11 @@
 
     screenTitle: $('screen-title'),
     screenGame: $('screen-game'),
+    trayDock: $('tray-dock'),
+    dockBadgeOnline: $('dock-badge-online'),
+    dockBadgeMore: $('dock-badge-more'),
 
-    // Title
+    // Title & Tabs
     btnTitleSound: $('btn-title-sound'),
     btnResumeGame: $('btn-resume-game'),
     resumeGameLabel: $('resume-game-label'),
@@ -577,11 +593,18 @@
     dailyTileSub: $('daily-tile-sub'),
     dailyStatusPill: $('daily-status-pill'),
     dailyStreakText: $('daily-streak-text'),
+    moreBadgeDaily: $('more-badge-daily'),
+    moreBadgeAch: $('more-badge-ach'),
+    moreAchCount: $('more-ach-count'),
+    moreHsSub: $('more-hs-sub'),
     titleModeGroup: $('title-mode-group'),
     titleDifficultyGroup: $('title-difficulty-group'),
     titleDifficultyPills: $('title-difficulty-pills'),
     titleVariantGroup: $('title-variant-group'),
     btnStartPlay: $('btn-start-play'),
+    btnHelpShowTutorial: $('btn-help-show-tutorial'),
+    btnSettingsResetData: $('btn-settings-reset-data'),
+    btnConfirmResetYes: $('btn-confirm-reset-yes'),
 
     // Tutorial
     tutorialOverlay: $('tutorial-overlay'),
@@ -660,7 +683,7 @@
     sheetHighscore: $('sheet-highscore'),
     sheetSettings: $('sheet-settings'),
     sheetHelp: $('sheet-help'),
-    sheetOnline: $('sheet-online'),
+    sheetConfirmReset: $('sheet-confirm-reset'),
 
     // New game sheet
     sheetModeGroup: $('sheet-mode-group'),
@@ -720,13 +743,15 @@
     toggleReducedMotion: $('toggle-reduced-motion'),
     btnShowTutorial: $('btn-show-tutorial'),
 
-    // Online
+    // Online Tab
     onlineStateIdle: $('online-state-idle'),
     onlineStateLoading: $('online-state-loading'),
     onlineStateConnected: $('online-state-connected'),
     onlineStateError: $('online-state-error'),
+    onlineVariantPills: $('online-variant-pills'),
     btnOnlineHost: $('btn-online-host'),
     formOnlineJoin: $('form-online-join'),
+    joinCodeBoxes: $('join-code-boxes'),
     inputRoomCode: $('input-room-code'),
     onlineLoadingTitle: $('online-loading-title'),
     onlineLoadingCopy: $('online-loading-copy'),
@@ -738,18 +763,17 @@
     onlineConnectedCode: $('online-connected-code'),
     onlineConnectedRole: $('online-connected-role'),
     btnOnlineLeave: $('btn-online-leave'),
+    btnOnlineBackBoard: $('btn-online-back-board'),
     onlineErrorTitle: $('online-error-title'),
     onlineErrorCopy: $('online-error-copy'),
     btnOnlineRetry: $('btn-online-retry'),
+    recentRoomsEmpty: $('recent-rooms-empty'),
+    recentRoomsList: $('recent-rooms-list'),
 
     // Menu & PWA
     menuQuickRematch: $('menu-quick-rematch'),
     menuInstallApp: $('menu-install-app'),
-    menuGoTitle: $('menu-go-title'),
-    pwaInstallBanner: $('pwa-install-banner'),
-    pwaBannerSub: $('pwa-banner-sub'),
-    btnPwaInstall: $('btn-pwa-install'),
-    btnPwaDismiss: $('btn-pwa-dismiss')
+    menuGoTitle: $('menu-go-title')
   };
 
   /* ==================== HELPERS & DATE/TIME ==================== */
@@ -943,11 +967,12 @@
       });
     });
 
-    dom.toggleColorblind.checked = Boolean(colorblind);
-    dom.toggleHighContrast.checked = Boolean(highContrast);
-    dom.toggleSound.checked = Boolean(sound);
-    dom.toggleVibration.checked = Boolean(vibration);
-    dom.toggleReducedMotion.checked = Boolean(reducedMotion);
+    document.querySelectorAll('[data-setting-toggle]').forEach((input) => {
+      const key = input.dataset.settingToggle;
+      if (key in persisted.settings) {
+        input.checked = Boolean(persisted.settings[key]);
+      }
+    });
     dom.btnSoundToggle.setAttribute('aria-pressed', String(Boolean(sound)));
     dom.btnTitleSound.setAttribute('aria-pressed', String(Boolean(sound)));
 
@@ -982,7 +1007,18 @@
   let activeSheet = null;
   let lastFocusBeforeSheet = null;
 
-  function openSheet(sheetId) {
+  function openSheet(sheetId, { fromMore = false } = {}) {
+    if (sheetId === 'sheet-online') {
+      closeSheet();
+      if (state.screen !== 'title') {
+        clearPendingTimers();
+        saveActiveGameSnapshot();
+        switchScreen('title');
+      }
+      switchTab('online');
+      return;
+    }
+
     const target = $(sheetId);
     if (!target) return;
 
@@ -993,6 +1029,11 @@
 
     if (!activeSheet) {
       lastFocusBeforeSheet = document.activeElement;
+    }
+
+    const backBtn = target.querySelector('.retro-back-btn');
+    if (backBtn) {
+      backBtn.hidden = !fromMore;
     }
 
     if (sheetId === 'sheet-stats') {
@@ -1006,10 +1047,10 @@
       markAchievementsSeen();
       renderAchievements();
       updateNotificationDots();
+      updateDockBadges();
     }
     if (sheetId === 'sheet-highscore') renderHighScores();
     if (sheetId === 'sheet-new-game') syncNewGameSheetDraft();
-    if (sheetId === 'sheet-online') renderOnlineSheet();
 
     if (sheetId === 'sheet-result') {
       clearFloatingToast();
@@ -1813,13 +1854,18 @@
     dom.dailyStatusPill.classList.toggle('is-solved', solvedToday);
     dom.dailyStreakText.textContent = `Streak: ${streak}`;
     dom.dailyTileSub.textContent = solvedToday
-      ? 'Completed today — tap to replay'
-      : 'Find the forced win in 2–3 moves';
+      ? 'Solved today — tap to replay'
+      : '2–3 move forced win';
   }
 
   function startDailyPuzzle() {
     const today = localDateKey();
     const puzzle = generateDailyPuzzle(today);
+
+    persisted.daily.visitedDate = today;
+    savePersisted();
+    updateDockBadges();
+    state.returnTab = state.activeTab || 'more';
 
     clearPendingTimers();
     exitReplayModeSilent();
@@ -2335,30 +2381,125 @@
   }
 
   function renderTitleShortcuts() {
-    // 1. Resume Game button
+    // Play tab shows either Resume game OR Continue as (at most one shortcut so 390x800 fits cleanly without scroll)
     const sg = persisted.savedGame;
-    if (sg && Array.isArray(sg.board) && sg.history && sg.history.length > 0) {
+    const hasResume = Boolean(sg && Array.isArray(sg.board) && sg.history && sg.history.length > 0);
+    if (hasResume) {
       const modeName = sg.mode === 'local' ? '2 Players' : `Vs Computer (${DIFFICULTIES[sg.difficulty]?.short || 'Medium'})`;
       const varName = VARIANTS[sg.variant]?.name || 'Classic';
       dom.resumeGameLabel.textContent = `Resume game · ${modeName}, ${varName}`;
       dom.btnResumeGame.hidden = false;
+      dom.btnQuickStart.hidden = true;
     } else {
       dom.btnResumeGame.hidden = true;
-    }
-
-    // 2. Continue as Quick Start button
-    const lc = persisted.lastConfig;
-    if (lc && lc.mode && lc.mode !== 'online' && lc.mode !== 'daily') {
-      const modeTxt = lc.mode === 'local' ? '2 Players' : `Vs Computer, ${DIFFICULTIES[lc.difficulty]?.short || 'Medium'}`;
-      const varTxt = VARIANTS[lc.variant]?.name || 'Classic';
-      dom.quickStartLabel.textContent = `Continue as: ${modeTxt}, ${varTxt}`;
-      dom.btnQuickStart.hidden = false;
-    } else {
-      dom.btnQuickStart.hidden = true;
+      const lc = persisted.lastConfig;
+      if (lc && lc.mode && lc.mode !== 'online' && lc.mode !== 'daily') {
+        const modeTxt = lc.mode === 'local' ? '2 Players' : `Vs Computer, ${DIFFICULTIES[lc.difficulty]?.short || 'Medium'}`;
+        const varTxt = VARIANTS[lc.variant]?.name || 'Classic';
+        dom.quickStartLabel.textContent = `Continue as: ${modeTxt}, ${varTxt}`;
+        dom.btnQuickStart.hidden = false;
+      } else {
+        dom.btnQuickStart.hidden = true;
+      }
     }
 
     renderDailyTile();
+    renderMoreTab();
+    updateDockBadges();
     updatePwaInstallUi();
+  }
+
+  /* ==================== TAB ROUTER, FLOATING DOCK & BADGES ==================== */
+  function updateDockVisibility() {
+    if (!dom.trayDock) return;
+    const shouldHide = state.screen !== 'title';
+    dom.trayDock.classList.toggle('is-dock-hidden', shouldHide);
+    dom.trayDock.setAttribute('aria-hidden', String(shouldHide));
+  }
+
+  function updateDockBadges() {
+    const today = localDateKey();
+    const solvedToday = Boolean(persisted.daily.solvedDates[today]);
+    const dailyNeedsBadge = !solvedToday && persisted.daily.visitedDate !== today;
+
+    const unlockedCount = Object.keys(persisted.achievements.unlocked).length;
+    const hasUnseenAch = unlockedCount > persisted.achievements.seenCount;
+
+    if (dom.moreBadgeDaily) dom.moreBadgeDaily.hidden = !dailyNeedsBadge;
+    if (dom.moreBadgeAch) dom.moreBadgeAch.hidden = !hasUnseenAch;
+    if (dom.dockBadgeMore) dom.dockBadgeMore.hidden = !(dailyNeedsBadge || hasUnseenAch);
+    if (dom.dockBadgeOnline) dom.dockBadgeOnline.hidden = !state.pendingInviteCode;
+  }
+
+  function renderMoreTab() {
+    const unlockedCount = Object.keys(persisted.achievements.unlocked).length;
+    if (dom.moreAchCount) {
+      dom.moreAchCount.textContent = `${unlockedCount}/${ACHIEVEMENTS.length}`;
+    }
+    if (dom.moreHsSub) {
+      const best = persisted.highScores.length > 0 ? persisted.highScores[0].points : 0;
+      dom.moreHsSub.textContent = best > 0 ? `Best single game: ${best} pts` : 'Your top 10 single-game scores';
+    }
+    renderDailyTile();
+    updateDockBadges();
+  }
+
+  function parseTabFromHash() {
+    const raw = (window.location.hash || '').replace(/^#/, '').toLowerCase();
+    return TABS.includes(raw) ? raw : null;
+  }
+
+  function switchTab(tabName, { updateHash = true, animate = true } = {}) {
+    const target = TABS.includes(tabName) ? tabName : 'play';
+    const prev = state.activeTab;
+    state.activeTab = target;
+
+    try {
+      sessionStorage.setItem(SESSION_TAB_KEY, target);
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (updateHash && window.location.hash !== `#${target}`) {
+      window.location.hash = `#${target}`;
+    }
+
+    document.querySelectorAll('[data-tab-panel]').forEach((panel) => {
+      const active = panel.dataset.tabPanel === target;
+      panel.hidden = !active;
+      panel.classList.toggle('is-active', active);
+      panel.classList.remove('is-entering');
+      if (active && animate && prev !== target && !isReducedMotion()) {
+        void panel.offsetWidth;
+        panel.classList.add('is-entering');
+      }
+    });
+
+    dom.trayDock.querySelectorAll('[data-tab]').forEach((btn) => {
+      const active = btn.dataset.tab === target;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    dom.screenTitle.scrollTop = 0;
+
+    if (target === 'play') {
+      syncTitleSetupUi();
+      renderTitleShortcuts();
+    } else if (target === 'online') {
+      renderOnlineSheet();
+      renderRecentRooms();
+      if (state.pendingInviteCode) {
+        setJoinCodeBoxes(state.pendingInviteCode);
+        updateDockBadges();
+      }
+    } else if (target === 'settings') {
+      applySettings();
+      updatePwaInstallUi();
+    } else if (target === 'more') {
+      renderMoreTab();
+      updatePwaInstallUi();
+    }
   }
 
   /* ==================== CORE MATCH FLOW ==================== */
@@ -2366,6 +2507,7 @@
     state.screen = name;
     dom.screenTitle.hidden = name !== 'title';
     dom.screenGame.hidden = name !== 'game';
+    updateDockVisibility();
     if (name === 'title') {
       exitReplayModeSilent();
       syncTitleSetupUi();
@@ -2386,6 +2528,7 @@
     resetScores = false,
     resetTug = false
   } = {}) {
+    state.returnTab = state.activeTab || 'play';
     clearPendingTimers();
     exitReplayModeSilent();
 
@@ -3417,6 +3560,8 @@
 
     savePersisted();
     renderSidebarStats();
+    renderMoreTab();
+    updateDockBadges();
     updatePwaInstallUi();
 
     newlyUnlocked.forEach((ach) => {
@@ -3558,7 +3703,7 @@
     savePersisted();
   }
 
-  /* ==================== ONLINE MULTIPLAYER (PEERJS 5-CHAR CODE) ==================== */
+  /* ==================== ONLINE MULTIPLAYER (5-BOX INPUT, RECENT ROOMS & PEERJS) ==================== */
   function generateRoomCode() {
     let code = '';
     for (let i = 0; i < 5; i++) {
@@ -3567,12 +3712,82 @@
     return code;
   }
 
+  function getJoinCodeBoxes() {
+    return dom.joinCodeBoxes ? Array.from(dom.joinCodeBoxes.querySelectorAll('.code-box')) : [];
+  }
+
+  function syncHiddenJoinCode() {
+    const val = getJoinCodeBoxes().map((el) => (el.value || '').trim().toUpperCase()).join('');
+    if (dom.inputRoomCode) dom.inputRoomCode.value = val;
+    return val;
+  }
+
+  function setJoinCodeBoxes(rawCode) {
+    const clean = (rawCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    const boxes = getJoinCodeBoxes();
+    boxes.forEach((box, idx) => {
+      box.value = clean[idx] || '';
+    });
+    if (dom.inputRoomCode) dom.inputRoomCode.value = clean;
+  }
+
+  function recordRecentRoom(code, role, variant) {
+    const clean = (code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    if (clean.length !== 5) return;
+    const filtered = (persisted.recentRooms || []).filter((r) => r.code !== clean);
+    filtered.unshift({
+      code: clean,
+      role: role === 'host' ? 'host' : 'guest',
+      variant: VARIANTS[variant] ? variant : 'classic',
+      ts: Date.now()
+    });
+    persisted.recentRooms = filtered.slice(0, 5);
+    savePersisted();
+    renderRecentRooms();
+  }
+
+  function renderRecentRooms() {
+    if (!dom.recentRoomsList || !dom.recentRoomsEmpty) return;
+    const list = persisted.recentRooms || [];
+    if (list.length === 0) {
+      dom.recentRoomsEmpty.hidden = false;
+      dom.recentRoomsList.innerHTML = '';
+      return;
+    }
+    dom.recentRoomsEmpty.hidden = true;
+    dom.recentRoomsList.innerHTML = list.map((item) => {
+      const roleLabel = item.role === 'host' ? 'Hosted' : 'Joined';
+      const varLabel = VARIANTS[item.variant]?.name || 'Classic';
+      return `
+        <li>
+          <button type="button" class="recent-room-btn" data-rejoin-code="${item.code}" data-rejoin-role="${item.role}" data-rejoin-variant="${item.variant}">
+            <span class="recent-room-left">
+              <strong class="recent-room-code tabular">${item.code}</strong>
+              <span class="recent-room-meta">${roleLabel} · ${varLabel}</span>
+            </span>
+            <svg class="more-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </li>
+      `;
+    }).join('');
+  }
+
+  function syncOnlineVariantPills() {
+    if (!dom.onlineVariantPills) return;
+    dom.onlineVariantPills.querySelectorAll('[data-online-variant]').forEach((btn) => {
+      const sel = btn.dataset.onlineVariant === state.variant;
+      btn.classList.toggle('is-selected', sel);
+      btn.setAttribute('aria-checked', String(sel));
+    });
+  }
+
   function renderOnlineSheet() {
     const st = state.online.status;
     dom.onlineStateIdle.hidden = st !== 'idle';
     dom.onlineStateLoading.hidden = st !== 'loading';
     dom.onlineStateConnected.hidden = st !== 'connected';
     dom.onlineStateError.hidden = st !== 'error';
+    syncOnlineVariantPills();
 
     if (st === 'connected') {
       dom.onlineConnectedCode.textContent = state.online.roomCode || '-----';
@@ -3641,7 +3856,8 @@
       if (state.online.status === 'connected') {
         showToast('Opponent disconnected from the table.', 3200);
         setOnlineError('Opponent left', 'The peer-to-peer connection closed.');
-        openSheet('sheet-online');
+        switchScreen('title');
+        switchTab('online');
       }
     });
 
@@ -3650,18 +3866,22 @@
     });
   }
 
-  function hostOnlineTable() {
+  function hostOnlineTable(preferredCode = null) {
     if (typeof window.Peer === 'undefined') {
       setOnlineError('Online service unavailable', 'PeerJS could not load. Check your internet connection and try again.');
       return;
     }
 
+    state.pendingInviteCode = null;
+    updateDockBadges();
     cleanupPeer();
-    const code = generateRoomCode();
+    const cleanPref = (preferredCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const code = cleanPref.length === 5 ? cleanPref : generateRoomCode();
     state.online.roomCode = code;
     state.online.role = 'host';
     state.online.localPlayer = 1;
     state.online.status = 'loading';
+    recordRecentRoom(code, 'host', state.variant);
 
     dom.onlineLoadingTitle.textContent = 'Opening your table…';
     dom.onlineLoadingCopy.textContent = 'Generating your 5-character room code.';
@@ -3696,10 +3916,11 @@
   }
 
   function joinOnlineTable(rawCode) {
-    const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const code = (rawCode || syncHiddenJoinCode() || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) {
       showToast('Enter a 5-character table code.');
-      dom.inputRoomCode.focus();
+      const firstEmpty = getJoinCodeBoxes().find((b) => !b.value) || getJoinCodeBoxes()[0];
+      if (firstEmpty) firstEmpty.focus();
       return;
     }
     if (typeof window.Peer === 'undefined') {
@@ -3707,11 +3928,14 @@
       return;
     }
 
+    state.pendingInviteCode = null;
+    updateDockBadges();
     cleanupPeer();
     state.online.roomCode = code;
     state.online.role = 'guest';
     state.online.localPlayer = 2;
     state.online.status = 'loading';
+    recordRecentRoom(code, 'guest', state.variant);
 
     dom.onlineLoadingTitle.textContent = `Joining ${code}…`;
     dom.onlineLoadingCopy.textContent = 'Knocking on your friend’s tabletop.';
@@ -3741,7 +3965,7 @@
 
   /* ==================== UI SETUP & EVENT WIRING ==================== */
   function syncTitleSetupUi() {
-    const titleMode = state.mode === 'daily' ? 'cpu' : state.mode;
+    const titleMode = state.mode === 'local' ? 'local' : 'cpu';
     dom.titleModeGroup.querySelectorAll('[data-mode]').forEach((btn) => {
       const sel = btn.dataset.mode === titleMode;
       btn.classList.toggle('is-selected', sel);
@@ -3761,8 +3985,7 @@
       btn.setAttribute('aria-checked', String(sel));
     });
 
-    dom.btnStartPlay.querySelector('span').textContent =
-      titleMode === 'online' ? 'Open Online Lobby' : 'Play Now';
+    dom.btnStartPlay.querySelector('span').textContent = 'Play Now';
   }
 
   function syncNewGameSheetDraft() {
@@ -3795,6 +4018,13 @@
 
   function bindEvents() {
     document.addEventListener('click', (e) => {
+      const moreSheetBtn = e.target.closest('[data-more-sheet]');
+      if (moreSheetBtn) {
+        audio.playTap();
+        openSheet(moreSheetBtn.dataset.moreSheet, { fromMore: true });
+        return;
+      }
+
       const openTrigger = e.target.closest('[data-open-sheet]');
       if (openTrigger) {
         // In Daily mode, the dock "New" button retries the daily puzzle directly!
@@ -3811,6 +4041,83 @@
       if (e.target.closest('[data-close-sheet]')) {
         audio.playTap();
         closeSheet();
+      }
+    });
+
+    // Floating Bottom Dock: click, keyboard arrows, Enter/Space, and 500ms long-press tooltip
+    let dockLongPressTimer = null;
+    let dockSuppressNextClick = false;
+    const dockButtons = Array.from(dom.trayDock.querySelectorAll('[data-tab]'));
+
+    dockButtons.forEach((btn, idx) => {
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button && e.button !== 0) return;
+        dockSuppressNextClick = false;
+        clearTimeout(dockLongPressTimer);
+        dockLongPressTimer = setTimeout(() => {
+          btn.classList.add('is-tooltip-open');
+          dockSuppressNextClick = true;
+        }, 500);
+      });
+
+      const clearLongPress = () => {
+        clearTimeout(dockLongPressTimer);
+        dockLongPressTimer = null;
+        if (btn.classList.contains('is-tooltip-open')) {
+          setTimeout(() => btn.classList.remove('is-tooltip-open'), 700);
+        }
+      };
+
+      btn.addEventListener('pointerup', clearLongPress);
+      btn.addEventListener('pointercancel', clearLongPress);
+      btn.addEventListener('pointerleave', clearLongPress);
+
+      btn.addEventListener('click', (e) => {
+        if (dockSuppressNextClick) {
+          dockSuppressNextClick = false;
+          e.preventDefault();
+          return;
+        }
+        audio.playTap();
+        if (state.screen !== 'title') {
+          switchScreen('title');
+        }
+        switchTab(btn.dataset.tab);
+      });
+
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          dockButtons[(idx + 1) % dockButtons.length].focus();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          dockButtons[(idx - 1 + dockButtons.length) % dockButtons.length].focus();
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          dockButtons[0].focus();
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          dockButtons[dockButtons.length - 1].focus();
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          audio.playTap();
+          if (state.screen !== 'title') switchScreen('title');
+          switchTab(btn.dataset.tab);
+        }
+      });
+    });
+
+    window.addEventListener('hashchange', () => {
+      const tab = parseTabFromHash();
+      if (!tab) return;
+      if (state.screen !== 'title') {
+        closeSheet();
+        clearPendingTimers();
+        saveActiveGameSnapshot();
+        switchScreen('title');
+      }
+      if (tab !== state.activeTab) {
+        switchTab(tab, { updateHash: false });
       }
     });
 
@@ -3880,18 +4187,14 @@
 
     dom.btnStartPlay.addEventListener('click', () => {
       audio.playTap();
-      const targetMode = state.mode === 'daily' ? 'cpu' : state.mode;
-      if (targetMode === 'online') {
-        openSheet('sheet-online');
-      } else {
-        startMatch({
-          mode: targetMode,
-          difficulty: state.difficulty,
-          variant: state.variant,
-          resetScores: true,
-          resetTug: true
-        });
-      }
+      const targetMode = state.mode === 'local' ? 'local' : 'cpu';
+      startMatch({
+        mode: targetMode,
+        difficulty: state.difficulty,
+        variant: state.variant,
+        resetScores: true,
+        resetTug: true
+      });
     });
 
     // Tutorial overlay
@@ -3914,16 +4217,26 @@
       audio.playTap();
       closeSheet();
       switchScreen('title');
+      switchTab('play');
       openTutorial();
     });
 
-    // Game topbar, dock & desktop sidebar actions
+    if (dom.btnHelpShowTutorial) {
+      dom.btnHelpShowTutorial.addEventListener('click', () => {
+        audio.playTap();
+        switchTab('play');
+        openTutorial();
+      });
+    }
+
+    // Game topbar, dock & desktop sidebar actions (returns to last active tab!)
     const goHome = () => {
       audio.playTap();
       closeSheet();
       clearPendingTimers();
       saveActiveGameSnapshot();
       switchScreen('title');
+      switchTab(state.returnTab || state.activeTab || 'play');
     };
 
     dom.btnHome.addEventListener('click', goHome);
@@ -4107,62 +4420,74 @@
       renderStats();
     });
 
-    dom.btnResetStats.addEventListener('click', () => {
-      audio.playTap();
+    function performFullDataReset() {
       const fresh = defaultPersisted();
       persisted.statsByBucket = fresh.statsByBucket;
       persisted.highScores = [];
       persisted.achievements = fresh.achievements;
       persisted.lastOutcome = null;
+      persisted.lastConfig = null;
       persisted.daily = fresh.daily;
       persisted.savedGame = null;
+      persisted.recentRooms = [];
       state.justSetBestTime = false;
       savePersisted();
       renderStats();
+      renderHighScores();
+      renderAchievements();
       renderSidebarStats();
       renderTitleShortcuts();
+      renderRecentRooms();
       updateNotificationDots();
+      updateDockBadges();
       showToast('All saved stats, scores & achievements reset.');
-    });
+    }
 
-    // Settings toggles
-    dom.toggleColorblind.addEventListener('change', () => {
-      persisted.settings.colorblind = dom.toggleColorblind.checked;
-      savePersisted();
-      applySettings();
+    dom.btnResetStats.addEventListener('click', () => {
       audio.playTap();
+      openSheet('sheet-confirm-reset');
     });
 
-    dom.toggleHighContrast.addEventListener('change', () => {
-      persisted.settings.highContrast = dom.toggleHighContrast.checked;
+    if (dom.btnSettingsResetData) {
+      dom.btnSettingsResetData.addEventListener('click', () => {
+        audio.playTap();
+        openSheet('sheet-confirm-reset');
+      });
+    }
+
+    if (dom.btnConfirmResetYes) {
+      dom.btnConfirmResetYes.addEventListener('click', () => {
+        audio.playTap();
+        closeSheet();
+        performFullDataReset();
+      });
+    }
+
+    // Unified Settings toggles (keeps Settings tab & in-game Settings sheet 100% synced)
+    document.addEventListener('change', (e) => {
+      const input = e.target.closest('[data-setting-toggle]');
+      if (!input) return;
+      const key = input.dataset.settingToggle;
+      if (!(key in persisted.settings)) return;
+      persisted.settings[key] = Boolean(input.checked);
       savePersisted();
       applySettings();
-      audio.playTap();
+      if (key === 'vibration' && persisted.settings.vibration) triggerHaptic(14);
+      if (key !== 'sound' || persisted.settings.sound) audio.playTap();
     });
 
-    dom.toggleSound.addEventListener('change', () => {
-      persisted.settings.sound = dom.toggleSound.checked;
-      savePersisted();
-      applySettings();
-      if (persisted.settings.sound) audio.playTap();
-    });
+    // Online tab handlers
+    if (dom.onlineVariantPills) {
+      dom.onlineVariantPills.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-online-variant]');
+        if (!btn) return;
+        audio.playTap();
+        state.variant = btn.dataset.onlineVariant;
+        syncOnlineVariantPills();
+        syncTitleSetupUi();
+      });
+    }
 
-    dom.toggleVibration.addEventListener('change', () => {
-      persisted.settings.vibration = dom.toggleVibration.checked;
-      savePersisted();
-      applySettings();
-      if (persisted.settings.vibration) triggerHaptic(14);
-      audio.playTap();
-    });
-
-    dom.toggleReducedMotion.addEventListener('change', () => {
-      persisted.settings.reducedMotion = dom.toggleReducedMotion.checked;
-      savePersisted();
-      applySettings();
-      audio.playTap();
-    });
-
-    // Online handlers
     dom.btnOnlineHost.addEventListener('click', () => {
       audio.playTap();
       hostOnlineTable();
@@ -4171,12 +4496,80 @@
     dom.formOnlineJoin.addEventListener('submit', (e) => {
       e.preventDefault();
       audio.playTap();
-      joinOnlineTable(dom.inputRoomCode.value);
+      joinOnlineTable(syncHiddenJoinCode());
     });
 
-    dom.inputRoomCode.addEventListener('input', () => {
-      dom.inputRoomCode.value = dom.inputRoomCode.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    // 5-box room code input: auto-advance, backspace, arrows & paste support
+    const joinBoxes = getJoinCodeBoxes();
+    joinBoxes.forEach((box, idx) => {
+      box.addEventListener('input', () => {
+        const clean = box.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (clean.length > 1) {
+          setJoinCodeBoxes(clean);
+          const focusIdx = Math.min(4, clean.length);
+          if (joinBoxes[focusIdx]) joinBoxes[focusIdx].focus();
+          return;
+        }
+        box.value = clean.slice(0, 1);
+        syncHiddenJoinCode();
+        if (box.value && idx < joinBoxes.length - 1) {
+          joinBoxes[idx + 1].focus();
+        }
+      });
+
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !box.value && idx > 0) {
+          e.preventDefault();
+          joinBoxes[idx - 1].value = '';
+          joinBoxes[idx - 1].focus();
+          syncHiddenJoinCode();
+        } else if (e.key === 'ArrowLeft' && idx > 0) {
+          e.preventDefault();
+          joinBoxes[idx - 1].focus();
+        } else if (e.key === 'ArrowRight' && idx < joinBoxes.length - 1) {
+          e.preventDefault();
+          joinBoxes[idx + 1].focus();
+        }
+      });
+
+      box.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text') || '';
+        const roomMatch = text.match(/[?&]room=([A-Za-z0-9]{5})/i);
+        const extracted = roomMatch ? roomMatch[1] : text;
+        setJoinCodeBoxes(extracted);
+        const filled = syncHiddenJoinCode().length;
+        if (joinBoxes[Math.min(4, filled)]) joinBoxes[Math.min(4, filled)].focus();
+      });
     });
+
+    if (dom.recentRoomsList) {
+      dom.recentRoomsList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rejoin-code]');
+        if (!btn) return;
+        audio.playTap();
+        const code = btn.dataset.rejoinCode;
+        const role = btn.dataset.rejoinRole;
+        const variant = btn.dataset.rejoinVariant;
+        if (VARIANTS[variant]) {
+          state.variant = variant;
+          syncOnlineVariantPills();
+        }
+        setJoinCodeBoxes(code);
+        if (role === 'host') {
+          hostOnlineTable(code);
+        } else {
+          joinOnlineTable(code);
+        }
+      });
+    }
+
+    if (dom.btnOnlineBackBoard) {
+      dom.btnOnlineBackBoard.addEventListener('click', () => {
+        audio.playTap();
+        switchScreen('game');
+      });
+    }
 
     dom.btnCopyCode.addEventListener('click', async () => {
       const code = state.online.roomCode;
@@ -4351,22 +4744,24 @@
       dom.menuInstallApp.hidden = !canNative;
     }
 
-    if (!dom.pwaInstallBanner) return;
+    const banners = document.querySelectorAll('[data-pwa-banner]');
+    if (!banners.length) return;
 
-    // Part C #7: Show install banner ONLY after player's first win, remembering "Not now"
-    if (!hasFirstWin || persisted.installDismissed || standalone || (!canNative && !canIos)) {
-      dom.pwaInstallBanner.hidden = true;
-      return;
-    }
-
-    dom.pwaInstallBanner.hidden = false;
-    if (canNative) {
-      dom.pwaBannerSub.textContent = 'Play full-screen & offline from your home screen.';
-      dom.btnPwaInstall.hidden = false;
-    } else {
-      dom.pwaBannerSub.textContent = 'Tap Share → "Add to Home Screen" for full-screen offline play.';
-      dom.btnPwaInstall.hidden = true;
-    }
+    // Show install banner ONLY on Settings & More after player's first win, remembering "Not now"
+    const show = hasFirstWin && !persisted.installDismissed && !standalone && (canNative || canIos);
+    banners.forEach((banner) => {
+      banner.hidden = !show;
+      if (!show) return;
+      const sub = banner.querySelector('[data-pwa-banner-sub]');
+      const installBtn = banner.querySelector('[data-pwa-install-btn]');
+      if (canNative) {
+        if (sub) sub.textContent = 'Play full-screen & offline from your home screen.';
+        if (installBtn) installBtn.hidden = false;
+      } else {
+        if (sub) sub.textContent = 'Tap Share → "Add to Home Screen" for full-screen offline play.';
+        if (installBtn) installBtn.hidden = true;
+      }
+    });
   }
 
   async function triggerPwaInstall() {
@@ -4398,16 +4793,20 @@
       showToast('Stack Four installed!');
     });
 
-    dom.btnPwaInstall.addEventListener('click', () => {
-      audio.playTap();
-      triggerPwaInstall();
+    document.querySelectorAll('[data-pwa-install-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.playTap();
+        triggerPwaInstall();
+      });
     });
 
-    dom.btnPwaDismiss.addEventListener('click', () => {
-      audio.playTap();
-      persisted.installDismissed = true;
-      savePersisted();
-      updatePwaInstallUi();
+    document.querySelectorAll('[data-pwa-dismiss-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.playTap();
+        persisted.installDismissed = true;
+        savePersisted();
+        updatePwaInstallUi();
+      });
     });
 
     dom.menuInstallApp.addEventListener('click', () => {
@@ -4438,10 +4837,10 @@
       const params = new URLSearchParams(window.location.search);
       const room = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
       if (room.length === 5) {
-        dom.inputRoomCode.value = room;
-        state.mode = 'online';
-        syncTitleSetupUi();
-        openSheet('sheet-online');
+        state.pendingInviteCode = room;
+        setJoinCodeBoxes(room);
+        updateDockBadges();
+        switchTab('online');
         return true;
       }
 
@@ -4501,9 +4900,22 @@
     }
 
     const launchedDirect = handleLaunchUrlParams();
-    if (!launchedDirect && !persisted.tutorialSeen) {
-      openTutorial();
+    if (!launchedDirect) {
+      let initialTab = parseTabFromHash();
+      if (!initialTab) {
+        try {
+          const savedSessionTab = sessionStorage.getItem(SESSION_TAB_KEY);
+          if (TABS.includes(savedSessionTab)) initialTab = savedSessionTab;
+        } catch {
+          // Ignore
+        }
+      }
+      switchTab(initialTab || 'play', { updateHash: true, animate: false });
+      if (!persisted.tutorialSeen) {
+        openTutorial();
+      }
     }
+    updateDockVisibility();
   }
 
   init();
