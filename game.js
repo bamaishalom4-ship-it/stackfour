@@ -4221,6 +4221,16 @@
       openTutorial();
     });
 
+    document.querySelectorAll('[data-show-tutorial]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.playTap();
+        closeSheet();
+        switchScreen('title');
+        switchTab('play');
+        openTutorial();
+      });
+    });
+
     if (dom.btnHelpShowTutorial) {
       dom.btnHelpShowTutorial.addEventListener('click', () => {
         audio.playTap();
@@ -4841,6 +4851,19 @@
         setJoinCodeBoxes(room);
         updateDockBadges();
         switchTab('online');
+        return true;
+      }
+
+      const showTut = params.get('tutorial');
+      if (showTut === '1' || showTut === 'true') {
+        switchTab('play', { updateHash: true, animate: false });
+        openTutorial();
+        try {
+          const cleanUrl = `${window.location.pathname}#play`;
+          window.history.replaceState(null, '', cleanUrl);
+        } catch {
+          // Ignore history error
+        }
         return true;
       }
 
