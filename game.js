@@ -482,7 +482,6 @@
     mode: 'cpu',     // 'cpu' | 'local' | 'online' | 'daily'
     difficulty: 'medium',
     variant: 'classic',
-    matchLength: 1,  // 1 | 3 | 5
 
     rows: 6,
     cols: 7,
@@ -498,8 +497,6 @@
     lastAwardedPoints: 0,
 
     scores: { 1: 0, 2: 0 },
-    matchWins: { 1: 0, 2: 0 },
-    matchOver: false,
     round: 1,
     tugStep: 0,
 
@@ -556,8 +553,7 @@
   const sheetDraft = {
     mode: 'cpu',
     difficulty: 'medium',
-    variant: 'classic',
-    matchLength: 1
+    variant: 'classic'
   };
 
   /* ==================== DOM REFERENCES ==================== */
@@ -585,7 +581,6 @@
     titleDifficultyGroup: $('title-difficulty-group'),
     titleDifficultyPills: $('title-difficulty-pills'),
     titleVariantGroup: $('title-variant-group'),
-    titleMatchlenPills: $('title-matchlen-pills'),
     btnStartPlay: $('btn-start-play'),
 
     // Tutorial
@@ -614,7 +609,6 @@
     tugDots: $('tug-dots'),
     tugKnob: $('tug-knob'),
     roundCounter: $('round-counter'),
-    matchScorePill: $('match-score-pill'),
     turnBannerWrap: $('turn-banner-wrap'),
     turnBanner: $('turn-banner'),
     turnBannerText: $('turn-banner-text'),
@@ -673,7 +667,6 @@
     sheetDifficultyGroup: $('sheet-difficulty-group'),
     sheetDifficultyPills: $('sheet-difficulty-pills'),
     sheetVariantGroup: $('sheet-variant-group'),
-    sheetMatchlenPills: $('sheet-matchlen-pills'),
     btnSheetResetScores: $('btn-sheet-reset-scores'),
     btnSheetStart: $('btn-sheet-start'),
 
@@ -682,7 +675,6 @@
     resultBannerTitle: $('result-banner-title'),
     resultQuote: $('result-quote'),
     resultDetail: $('result-detail'),
-    resultMatchLine: $('result-match-line'),
     btnResultRematch: $('btn-result-rematch'),
     resultSecondaryActions: $('result-secondary-actions'),
     btnResultReplay: $('btn-result-replay'),
@@ -1834,13 +1826,10 @@
 
     state.mode = 'daily';
     state.variant = 'classic';
-    state.matchLength = 1;
     state.rows = 6;
     state.cols = 7;
     state.connect = 4;
     state.scores = { 1: 0, 2: 0 };
-    state.matchWins = { 1: 0, 2: 0 };
-    state.matchOver = false;
     state.round = 1;
     state.tugStep = 0;
     state.startingPlayer = 1;
@@ -2130,12 +2119,13 @@
     const step = Math.max(-5, Math.min(5, state.tugStep));
     state.tugStep = step;
 
-    const frac = (step + 5) / 10;
+    // 11 evenly-spaced dots from 5% (-5) to 95% (+5), 9% per dot
+    const frac = 0.5 + (step / 5) * 0.45;
     dom.tugFillP1.style.transform = `scaleX(${frac.toFixed(3)})`;
     dom.tugFillP2.style.transform = `scaleX(${(1 - frac).toFixed(3)})`;
 
     const trackW = dom.tugTrack.clientWidth || 160;
-    const offsetPx = (step / 5) * (trackW / 2);
+    const offsetPx = (step / 5) * (trackW * 0.45);
     dom.tugKnob.style.transform = `translate3d(${offsetPx.toFixed(1)}px, 0, 0)`;
 
     dom.tugKnob.classList.toggle('is-center', step === 0);
@@ -2164,14 +2154,8 @@
 
     if (state.mode === 'daily') {
       dom.roundCounter.textContent = `Win in ${state.daily.targetMoves}`;
-      dom.matchScorePill.hidden = true;
-    } else if (state.matchLength > 1) {
-      dom.roundCounter.textContent = `Best of ${state.matchLength}`;
-      dom.matchScorePill.textContent = `${state.matchWins[1]} - ${state.matchWins[2]}`;
-      dom.matchScorePill.hidden = false;
     } else {
       dom.roundCounter.textContent = `Round ${state.round}`;
-      dom.matchScorePill.hidden = true;
     }
 
     const isHumanP2 = state.mode === 'local' || state.mode === 'online';
@@ -2258,7 +2242,6 @@
       mode: state.mode,
       difficulty: state.difficulty,
       variant: state.variant,
-      matchLength: state.matchLength,
       rows: state.rows,
       cols: state.cols,
       connect: state.connect,
@@ -2267,7 +2250,6 @@
       currentPlayer: state.currentPlayer,
       startingPlayer: state.startingPlayer,
       scores: { ...state.scores },
-      matchWins: { ...state.matchWins },
       round: state.round,
       tugStep: state.tugStep,
       elapsedMs,
@@ -2295,7 +2277,6 @@
     state.mode = sg.mode === 'local' ? 'local' : 'cpu';
     state.difficulty = DIFFICULTIES[sg.difficulty] ? sg.difficulty : 'medium';
     state.variant = VARIANTS[sg.variant] ? sg.variant : 'classic';
-    state.matchLength = [1, 3, 5].includes(sg.matchLength) ? sg.matchLength : 1;
 
     const v = VARIANTS[state.variant];
     state.rows = v.rows;
@@ -2306,10 +2287,8 @@
     state.currentPlayer = sg.currentPlayer === 2 ? 2 : 1;
     state.startingPlayer = sg.startingPlayer === 2 ? 2 : 1;
     state.scores = { 1: Number(sg.scores?.[1] || 0), 2: Number(sg.scores?.[2] || 0) };
-    state.matchWins = { 1: Number(sg.matchWins?.[1] || 0), 2: Number(sg.matchWins?.[2] || 0) };
-    state.matchOver = false;
     state.round = Number(sg.round || 1);
-    state.tugStep = Number(sg.tugStep || 0);
+    state.tugStep = Math.max(-5, Math.min(5, Number(sg.tugStep || 0)));
 
     state.status = 'playing';
     state.winner = null;
@@ -2372,8 +2351,7 @@
     if (lc && lc.mode && lc.mode !== 'online' && lc.mode !== 'daily') {
       const modeTxt = lc.mode === 'local' ? '2 Players' : `Vs Computer, ${DIFFICULTIES[lc.difficulty]?.short || 'Medium'}`;
       const varTxt = VARIANTS[lc.variant]?.name || 'Classic';
-      const mlTxt = lc.matchLength > 1 ? `, Bo${lc.matchLength}` : '';
-      dom.quickStartLabel.textContent = `Continue as: ${modeTxt}, ${varTxt}${mlTxt}`;
+      dom.quickStartLabel.textContent = `Continue as: ${modeTxt}, ${varTxt}`;
       dom.btnQuickStart.hidden = false;
     } else {
       dom.btnQuickStart.hidden = true;
@@ -2392,6 +2370,7 @@
       exitReplayModeSilent();
       syncTitleSetupUi();
       renderTitleShortcuts();
+      dom.screenTitle.scrollTop = 0;
     } else if (name === 'game') {
       requestAnimationFrame(() => {
         fitBoardToStage();
@@ -2404,7 +2383,6 @@
     mode = state.mode,
     difficulty = state.difficulty,
     variant = state.variant,
-    matchLength = state.matchLength,
     resetScores = false,
     resetTug = false
   } = {}) {
@@ -2414,7 +2392,6 @@
     state.mode = mode;
     state.difficulty = difficulty;
     state.variant = variant;
-    state.matchLength = [1, 3, 5].includes(Number(matchLength)) ? Number(matchLength) : 1;
 
     const v = VARIANTS[variant] || VARIANTS.classic;
     state.rows = v.rows;
@@ -2425,8 +2402,7 @@
       persisted.lastConfig = {
         mode: state.mode,
         difficulty: state.difficulty,
-        variant: state.variant,
-        matchLength: state.matchLength
+        variant: state.variant
       };
       clearSavedGameSnapshot();
       savePersisted();
@@ -2434,8 +2410,6 @@
 
     if (resetScores) {
       state.scores = { 1: 0, 2: 0 };
-      state.matchWins = { 1: 0, 2: 0 };
-      state.matchOver = false;
       state.round = 1;
       state.startingPlayer = 1;
     }
@@ -2458,7 +2432,6 @@
     state.winCells = [];
     state.winLines = [];
     state.lastAwardedPoints = 0;
-    state.matchOver = false;
 
     state.roundStartTime = null;
     state.elapsedOffsetMs = 0;
@@ -2649,16 +2622,12 @@
     state.lastAwardedPoints = points;
     state.scores[winner] += points;
 
-    // Match mode tracking (Single, Best of 3, Best of 5)
-    if (state.mode !== 'daily') {
-      state.matchWins[winner] += 1;
-      const winsNeeded = Math.ceil(state.matchLength / 2);
-      state.matchOver = state.matchLength > 1 && state.matchWins[winner] >= winsNeeded;
-    }
-
-    // Part A #5: Tug bar steps 1 per point won in the match, capped at 5 per side
+    // Tug-of-war: move 1 dot toward winner, clamped at [-5, +5].
+    // Staying clamped at the last dot (-5 or +5) ensures an immediate 1-dot shift when the other player wins.
     const prevStep = state.tugStep;
-    state.tugStep = Math.max(-5, Math.min(5, state.scores[2] - state.scores[1]));
+    state.tugStep = winner === 1
+      ? Math.max(-5, prevStep - 1)
+      : Math.min(5, prevStep + 1);
     const reachedFullGauge = Math.abs(state.tugStep) === 5 && Math.abs(prevStep) < 5;
 
     const playerWon = isHumanVictory(winner);
@@ -2808,50 +2777,27 @@
           ? `You needed to win in ${state.daily.targetMoves} moves. Give it another shot!`
           : 'The defense broke through. Retry the daily board!';
       }
-      dom.resultMatchLine.hidden = true;
       dom.btnResultRematch.textContent = outcome === 'win' ? 'Replay puzzle' : 'Retry puzzle';
     } else if (outcome === 'draw') {
       dom.resultBanner.classList.add('is-draw');
       dom.resultBannerTitle.textContent = "IT'S A DRAW";
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.draw);
-      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : (state.matchLength > 1 ? 'Rematch' : 'Play again');
-    } else if (state.matchOver) {
-      if (state.mode === 'local') {
-        dom.resultBanner.classList.add('is-win');
-        dom.resultBannerTitle.textContent = winner === 1 ? 'PLAYER 1 MATCH WON!' : 'PLAYER 2 MATCH WON!';
-        dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
-      } else if (outcome === 'win') {
-        dom.resultBanner.classList.add('is-win');
-        dom.resultBannerTitle.textContent = 'MATCH WON!';
-        dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
-      } else {
-        dom.resultBanner.classList.add('is-lose');
-        dom.resultBannerTitle.textContent = 'MATCH LOST!';
-        dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.loss);
-      }
-      dom.btnResultRematch.textContent = 'New match';
+      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : 'Play again';
     } else if (state.mode === 'local') {
       dom.resultBanner.classList.add('is-win');
       dom.resultBannerTitle.textContent = winner === 1 ? 'PLAYER 1 WINS!' : 'PLAYER 2 WINS!';
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
-      dom.btnResultRematch.textContent = state.matchLength > 1 ? 'Rematch' : 'Play again';
+      dom.btnResultRematch.textContent = 'Play again';
     } else if (outcome === 'win') {
       dom.resultBanner.classList.add('is-win');
       dom.resultBannerTitle.textContent = 'YOU WIN!';
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.win);
-      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : (state.matchLength > 1 ? 'Rematch' : 'Play again');
+      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : 'Play again';
     } else {
       dom.resultBanner.classList.add('is-lose');
       dom.resultBannerTitle.textContent = 'YOU LOSE!';
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.loss);
-      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : (state.matchLength > 1 ? 'Rematch' : 'Play again');
-    }
-
-    if (state.mode !== 'daily' && state.matchLength > 1) {
-      dom.resultMatchLine.textContent = `Match score: ${state.matchWins[1]} – ${state.matchWins[2]} (Best of ${state.matchLength})`;
-      dom.resultMatchLine.hidden = false;
-    } else {
-      dom.resultMatchLine.hidden = true;
+      dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : 'Play again';
     }
 
     dom.resultBannerTitle.style.animation = 'none';
@@ -2886,21 +2832,8 @@
       return;
     }
 
-    if (state.matchOver) {
-      // Starting a brand-new match resets match wins, scores & tug bar!
-      startMatch({
-        mode: state.mode,
-        difficulty: state.difficulty,
-        variant: state.variant,
-        matchLength: state.matchLength,
-        resetScores: true,
-        resetTug: true
-      });
-      return;
-    }
-
     state.round += 1;
-    // Rematch alternates starter each game & keeps tug bar + match score
+    // Rematch alternates starter each game & keeps tug bar position
     state.startingPlayer = state.startingPlayer === 1 ? 2 : 1;
 
     if (state.mode === 'online' && !fromRemote && state.online.conn && state.online.conn.open) {
@@ -3679,10 +3612,10 @@
       renderOnlineSheet();
 
       if (state.online.role === 'host') {
-        conn.send({ type: 'init', variant: state.variant, matchLength: state.matchLength });
+        conn.send({ type: 'init', variant: state.variant });
         showToast('Friend joined your table!');
         closeSheet();
-        startMatch({ mode: 'online', variant: state.variant, matchLength: state.matchLength, resetScores: true, resetTug: true });
+        startMatch({ mode: 'online', variant: state.variant, resetScores: true, resetTug: true });
       }
     });
 
@@ -3690,10 +3623,9 @@
       if (!payload || typeof payload !== 'object') return;
       if (payload.type === 'init' && state.online.role === 'guest') {
         const syncedVariant = VARIANTS[payload.variant] ? payload.variant : 'classic';
-        const syncedMatchLen = [1, 3, 5].includes(payload.matchLength) ? payload.matchLength : 1;
         showToast('Connected! Game on.');
         closeSheet();
-        startMatch({ mode: 'online', variant: syncedVariant, matchLength: syncedMatchLen, resetScores: true, resetTug: true });
+        startMatch({ mode: 'online', variant: syncedVariant, resetScores: true, resetTug: true });
       } else if (payload.type === 'move' && typeof payload.col === 'number') {
         executeMove(payload.col, { fromRemote: true });
       } else if (payload.type === 'rematch') {
@@ -3829,12 +3761,6 @@
       btn.setAttribute('aria-checked', String(sel));
     });
 
-    dom.titleMatchlenPills.querySelectorAll('[data-matchlen]').forEach((btn) => {
-      const sel = Number(btn.dataset.matchlen) === state.matchLength;
-      btn.classList.toggle('is-selected', sel);
-      btn.setAttribute('aria-checked', String(sel));
-    });
-
     dom.btnStartPlay.querySelector('span').textContent =
       titleMode === 'online' ? 'Open Online Lobby' : 'Play Now';
   }
@@ -3843,7 +3769,6 @@
     sheetDraft.mode = state.mode === 'daily' ? 'cpu' : state.mode;
     sheetDraft.difficulty = state.difficulty;
     sheetDraft.variant = state.variant;
-    sheetDraft.matchLength = state.matchLength;
     renderNewGameSheetDraft();
   }
 
@@ -3863,12 +3788,6 @@
 
     dom.sheetVariantGroup.querySelectorAll('[data-variant]').forEach((btn) => {
       const sel = btn.dataset.variant === sheetDraft.variant;
-      btn.classList.toggle('is-selected', sel);
-      btn.setAttribute('aria-checked', String(sel));
-    });
-
-    dom.sheetMatchlenPills.querySelectorAll('[data-matchlen]').forEach((btn) => {
-      const sel = Number(btn.dataset.matchlen) === sheetDraft.matchLength;
       btn.classList.toggle('is-selected', sel);
       btn.setAttribute('aria-checked', String(sel));
     });
@@ -3925,7 +3844,6 @@
         mode: lc.mode,
         difficulty: lc.difficulty || 'medium',
         variant: lc.variant || 'classic',
-        matchLength: lc.matchLength || 1,
         resetScores: true,
         resetTug: true
       });
@@ -3960,14 +3878,6 @@
       syncTitleSetupUi();
     });
 
-    dom.titleMatchlenPills.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-matchlen]');
-      if (!btn) return;
-      audio.playTap();
-      state.matchLength = Number(btn.dataset.matchlen);
-      syncTitleSetupUi();
-    });
-
     dom.btnStartPlay.addEventListener('click', () => {
       audio.playTap();
       const targetMode = state.mode === 'daily' ? 'cpu' : state.mode;
@@ -3978,7 +3888,6 @@
           mode: targetMode,
           difficulty: state.difficulty,
           variant: state.variant,
-          matchLength: state.matchLength,
           resetScores: true,
           resetTug: true
         });
@@ -4086,18 +3995,9 @@
       renderNewGameSheetDraft();
     });
 
-    dom.sheetMatchlenPills.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-matchlen]');
-      if (!btn) return;
-      audio.playTap();
-      sheetDraft.matchLength = Number(btn.dataset.matchlen);
-      renderNewGameSheetDraft();
-    });
-
     dom.btnSheetResetScores.addEventListener('click', () => {
       audio.playTap();
       state.scores = { 1: 0, 2: 0 };
-      state.matchWins = { 1: 0, 2: 0 };
       state.round = 1;
       state.tugStep = 0;
       updateScoreHud();
@@ -4109,14 +4009,12 @@
       closeSheet();
       if (sheetDraft.mode === 'online') {
         state.variant = sheetDraft.variant;
-        state.matchLength = sheetDraft.matchLength;
         openSheet('sheet-online');
       } else {
         startMatch({
           mode: sheetDraft.mode,
           difficulty: sheetDraft.difficulty,
           variant: sheetDraft.variant,
-          matchLength: sheetDraft.matchLength,
           resetScores: true,
           resetTug: true
         });
@@ -4406,7 +4304,7 @@
     const v = VARIANTS[state.variant] || VARIANTS.classic;
     const header = [
       `Stack Four | Screen: ${state.screen} | Mode: ${state.mode}${state.mode === 'cpu' ? ` (${state.difficulty})` : ''}`,
-      `Variant: ${v.name} (${state.cols}x${state.rows}, connect ${state.connect}) | MatchLen: ${state.matchLength} | Theme: ${persisted.settings.theme} | ColorBlind: ${persisted.settings.colorblind}`,
+      `Variant: ${v.name} (${state.cols}x${state.rows}, connect ${state.connect}) | Theme: ${persisted.settings.theme} | ColorBlind: ${persisted.settings.colorblind}`,
       `Status: ${state.status} | Round: ${state.round} | Turn: P${state.currentPlayer} | Scores: P1=${state.scores[1]} P2=${state.scores[2]} | TugStep: ${state.tugStep}`
     ];
 

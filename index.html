@@ -187,16 +187,6 @@
             </div>
           </div>
 
-          <!-- Match Length -->
-          <div class="setup-group">
-            <span class="setup-label">Match Length</span>
-            <div class="pill-row pill-row-3" role="radiogroup" aria-label="Match length" id="title-matchlen-pills">
-              <button type="button" class="choice-pill is-selected" data-matchlen="1" role="radio" aria-checked="true">Single game</button>
-              <button type="button" class="choice-pill" data-matchlen="3" role="radio" aria-checked="false">Best of 3</button>
-              <button type="button" class="choice-pill" data-matchlen="5" role="radio" aria-checked="false">Best of 5</button>
-            </div>
-          </div>
-
           <!-- Primary CTA -->
           <div class="setup-cta-row">
             <button type="button" id="btn-start-play" class="btn btn-primary btn-lg">
@@ -344,6 +334,7 @@
                 <div class="tug-fill-p1" id="tug-fill-p1"></div>
                 <div class="tug-fill-p2" id="tug-fill-p2"></div>
                 <div class="tug-dots" id="tug-dots" aria-hidden="true">
+                  <span class="tug-dot" data-step="-5"></span>
                   <span class="tug-dot" data-step="-4"></span>
                   <span class="tug-dot" data-step="-3"></span>
                   <span class="tug-dot" data-step="-2"></span>
@@ -353,6 +344,7 @@
                   <span class="tug-dot" data-step="2"></span>
                   <span class="tug-dot" data-step="3"></span>
                   <span class="tug-dot" data-step="4"></span>
+                  <span class="tug-dot" data-step="5"></span>
                 </div>
                 <div class="tug-knob is-center" id="tug-knob" aria-hidden="true">
                   <span class="tug-knob-gloss"></span>
@@ -360,7 +352,6 @@
               </div>
               <div class="tug-subrow">
                 <span class="tug-round-label tabular" id="round-counter">Round 1</span>
-                <span class="tug-match-pill tabular" id="match-score-pill" hidden>0 - 0</span>
               </div>
             </div>
 
@@ -602,7 +593,7 @@
       </button>
       <button type="button" class="menu-item" data-open-sheet="sheet-new-game">
         <span class="menu-item-title">New Game Setup</span>
-        <span class="menu-item-sub">Change mode, AI difficulty, board size, or match length</span>
+        <span class="menu-item-sub">Change mode, AI difficulty, or board size</span>
       </button>
       <button type="button" class="menu-item" data-open-sheet="sheet-online">
         <span class="menu-item-title">Online Room</span>
@@ -692,15 +683,6 @@
         </div>
       </div>
 
-      <div class="setup-group">
-        <span class="setup-label">Match Length</span>
-        <div class="pill-row pill-row-3" role="radiogroup" aria-label="Match length" id="sheet-matchlen-pills">
-          <button type="button" class="choice-pill is-selected" data-matchlen="1" role="radio" aria-checked="true">Single game</button>
-          <button type="button" class="choice-pill" data-matchlen="3" role="radio" aria-checked="false">Best of 3</button>
-          <button type="button" class="choice-pill" data-matchlen="5" role="radio" aria-checked="false">Best of 5</button>
-        </div>
-      </div>
-
       <div class="sheet-actions">
         <button type="button" class="btn btn-secondary" id="btn-sheet-reset-scores">Reset Match Scores</button>
         <button type="button" class="btn btn-primary" id="btn-sheet-start">Start Match</button>
@@ -719,7 +701,6 @@
       <div class="retro-body retro-gameover-body">
         <p id="result-quote" class="retro-quote">Brilliant. You read the board perfectly.</p>
         <p id="result-detail" class="retro-detail tabular">+4 pts · 6 moves · 18"</p>
-        <p id="result-match-line" class="retro-match-line tabular" hidden>Match score: 1 – 0 (Best of 3)</p>
 
         <button type="button" id="btn-result-rematch" class="retro-gold-btn">Play again</button>
 
