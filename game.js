@@ -2373,7 +2373,7 @@
       dom.screenTitle.scrollTop = 0;
     } else if (name === 'game') {
       requestAnimationFrame(() => {
-        fitBoardToStage();
+        syncAppViewportHeight();
         previewAnim.snapToColumn(Math.floor(state.cols / 2));
       });
     }
@@ -4464,8 +4464,25 @@
     return false;
   }
 
+  /* ==================== VIEWPORT HEIGHT SYNC (Android/iOS PWA safe) ==================== */
+  function syncAppViewportHeight() {
+    const active = document.activeElement;
+    const isTyping = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+    const candidates = [
+      window.innerHeight || 0,
+      document.documentElement.clientHeight || 0,
+      !isTyping && window.visualViewport ? window.visualViewport.height : 0
+    ].filter((v) => v > 200);
+    if (candidates.length > 0) {
+      const h = Math.round(Math.min(...candidates));
+      dom.html.style.setProperty('--app-height', `${h}px`);
+    }
+    fitBoardToStage();
+  }
+
   /* ==================== BOOT ==================== */
   function init() {
+    syncAppViewportHeight();
     applySettings();
     syncTitleSetupUi();
     renderSidebarStats();
@@ -4473,7 +4490,15 @@
     bindEvents();
     registerPwa();
     stageResizeObserver.observe(dom.boardStage);
-    window.addEventListener('resize', fitBoardToStage, { passive: true });
+    window.addEventListener('resize', syncAppViewportHeight, { passive: true });
+    window.addEventListener('orientationchange', () => setTimeout(syncAppViewportHeight, 120), { passive: true });
+    window.addEventListener('pageshow', syncAppViewportHeight, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) syncAppViewportHeight();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncAppViewportHeight, { passive: true });
+    }
 
     const launchedDirect = handleLaunchUrlParams();
     if (!launchedDirect && !persisted.tutorialSeen) {
