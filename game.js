@@ -2262,7 +2262,7 @@
     }
     if (state.mode === 'cpu') {
       if (state.currentPlayer === 1) {
-        updateTurnBanner('Your turn — pick a column', 'is-p1');
+        updateTurnBanner('Your turn', 'is-p1');
       } else {
         updateTurnBanner('Computer is thinking…', 'is-p2');
       }
