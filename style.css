@@ -1217,17 +1217,26 @@ input:focus-visible {
   display: none;
 }
 
-/* Top Bar */
+/* Top Bar (3-column grid keeps Stage pill mathematically centered) */
 .game-topbar {
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   flex: 0 0 auto;
 }
 
+.game-topbar > #btn-home {
+  justify-self: start;
+}
+
+.game-topbar > .match-meta-pill {
+  justify-self: center;
+}
+
 .topbar-right {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1601,7 +1610,7 @@ html[data-colorblind="true"] .avatar-cb-badge {
   width: 100%;
   min-height: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   padding-top: 2px;
   position: relative;
@@ -4942,7 +4951,23 @@ html[data-reduced-motion="true"] .tray-btn {
 
 .turn-banner-wrap {
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 4px;
+}
+
+.turn-banner {
+  width: fit-content;
+  max-width: 100%;
+  align-self: center;
+  padding: 4px 13px;
+  gap: 7px;
+  font-size: 14px;
+}
+
+.turn-disc-dot {
+  width: 10px;
+  height: 10px;
 }
 
 .rival-banter {
@@ -4978,14 +5003,18 @@ html[data-reduced-motion="true"] .tray-btn {
 
 .power-tray-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
+  width: 100%;
 }
 
 .power-btn {
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
   gap: 7px;
   min-height: 44px;
   padding: 5px 9px;
@@ -5729,6 +5758,43 @@ html[data-reduced-motion="true"] .tray-btn {
   }
   .sidebar-shortcuts {
     font-size: 11px;
+  }
+}
+
+/* Compact mobile portrait Power Tray so all 3 buttons fit flush edge-to-edge on 320px-480px screens */
+@media (max-width: 480px) {
+  .power-tray-row {
+    gap: 6px;
+  }
+  .power-btn {
+    min-height: 42px;
+    padding: 4px 6px;
+    gap: 4px;
+    justify-content: center;
+    border-radius: 12px;
+  }
+  .power-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+  }
+  .power-icon svg {
+    width: 13px;
+    height: 13px;
+  }
+  .power-name {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .power-sub {
+    display: none;
+  }
+  .power-count {
+    margin-left: 2px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 10px;
   }
 }
 
