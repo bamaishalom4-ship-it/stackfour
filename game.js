@@ -6,6 +6,22 @@
 (() => {
   'use strict';
 
+  /* ==================== PLATFORM WRAPPER (CRAZYGAMES SDK V3 NO-OP ON MAIN) ==================== */
+  const platform = window.StackFourPlatform || {
+    isCrazyGames: false,
+    useLocalSdk: false,
+    init: async () => false,
+    loadingStart() {},
+    loadingStop() {},
+    gameplayStart() {},
+    gameplayStop() {},
+    happytime() {},
+    requestMidgameAd: async () => ({ shown: false, reason: 'no-wrapper' }),
+    onMuteChange: () => () => {},
+    getMuteAudio: () => null,
+    isAdActive: () => false
+  };
+
   /* ==================== CONSTANTS & CONFIGURATION ==================== */
   const STORAGE_KEY = 'stackfour.v2';
   const LEGACY_STORAGE_KEY = 'stackFour_v2_state';
@@ -37,6 +53,174 @@
   ];
 
   const THEMES = ['classic', 'ocean', 'ember', 'mono', 'neon'];
+
+  // Special cell tokens
+  const CELL_WILD = 3;
+  const CELL_BLOCKER = 4;
+
+  // 8-Stage Tabletop Tour Rivals (each with distinct avatar, theme, board twist & personality)
+  const TOUR_STAGES = [
+    {
+      id: 1,
+      name: 'Pip',
+      title: 'The Rookie',
+      difficulty: 'easy',
+      variant: 'classic',
+      powerMode: true,
+      theme: 'classic',
+      twist: 'Power Stack',
+      blockers: [],
+      accent: '#f5b82e',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#f5b82e"/><circle cx="20" cy="21" r="11" fill="#2b1e0a"/><circle cx="16" cy="19.5" r="2.2" fill="#ffe694"/><circle cx="24" cy="19.5" r="2.2" fill="#ffe694"/><path d="M15.5 24.5q4.5 3.6 9 0" fill="none" stroke="#ffe694" stroke-width="2.2" stroke-linecap="round"/><path d="M11 14l9-6 9 6" fill="#d93b48"/></svg>`,
+      banter: {
+        start: 'Try your Bomb or Wild disc!',
+        threat: 'Whoa—watch that line!',
+        bomb: 'BOOM! What a blast!',
+        win: 'Nice one! Ready for Mina?',
+        loss: 'Haha, gotcha! Rematch?'
+      }
+    },
+    {
+      id: 2,
+      name: 'Mina',
+      title: 'Quick Draw',
+      difficulty: 'easy',
+      variant: 'quick',
+      powerMode: true,
+      theme: 'ocean',
+      twist: 'Quick 5×5',
+      blockers: [],
+      accent: '#6be8d0',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#2eb8c6"/><rect x="10" y="13" width="20" height="15" rx="7" fill="#0d2630"/><circle cx="15.5" cy="20" r="2.2" fill="#6be8d0"/><circle cx="24.5" cy="20" r="2.2" fill="#6be8d0"/><path d="M17 24h6" stroke="#6be8d0" stroke-width="2" stroke-linecap="round"/><path d="M13 11l3 3M27 11l-3 3" stroke="#d8fbff" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+      banter: {
+        start: 'Fast 5×5 table—blink and miss it!',
+        threat: 'Careful, tight board!',
+        bomb: 'You cleared half the table!',
+        win: 'Speedy drop! Respect.',
+        loss: 'Too quick for you!'
+      }
+    },
+    {
+      id: 3,
+      name: 'Bram',
+      title: 'Stone Mason',
+      difficulty: 'medium',
+      variant: 'classic',
+      powerMode: true,
+      theme: 'ember',
+      twist: 'Stone Blockers',
+      blockers: [[5, 3], [4, 3]],
+      accent: '#ff8a4c',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#d96b27"/><polygon points="20,8 31,15 28,29 12,29 9,15" fill="#2e180c"/><rect x="14" y="18" width="4.5" height="2.6" rx="1.2" fill="#ffd28a"/><rect x="21.5" y="18" width="4.5" height="2.6" rx="1.2" fill="#ffd28a"/><path d="M15 24.5h10" stroke="#ffb366" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+      banter: {
+        start: 'Stone pillars block the center—blast em!',
+        threat: 'Solid defense, eh?',
+        bomb: 'My stonework! Shattered!',
+        win: 'You cracked my fortress!',
+        loss: 'Built like a rock.'
+      }
+    },
+    {
+      id: 4,
+      name: 'Zara',
+      title: 'Blitz Tactician',
+      difficulty: 'medium',
+      variant: 'classic',
+      powerMode: true,
+      theme: 'neon',
+      twist: 'Twin Stones',
+      blockers: [[5, 1], [5, 5], [3, 3]],
+      accent: '#ff4fd8',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#d633b8"/><circle cx="20" cy="20" r="11.5" fill="#130f2b"/><path d="M12 18.5h16l-2 4H14l-2-4Z" fill="#38f3ff"/><path d="M16.5 25.5q3.5 2.4 7 0" fill="none" stroke="#ff9cf0" stroke-width="2" stroke-linecap="round"/></svg>`,
+      banter: {
+        start: 'Watch the floating stone in the middle!',
+        threat: 'I see a double fork…',
+        bomb: 'Clever detonation!',
+        win: 'Tactical masterclass!',
+        loss: 'Out-calculated!'
+      }
+    },
+    {
+      id: 5,
+      name: 'Otto',
+      title: 'The Purist',
+      difficulty: 'hard',
+      variant: 'classic',
+      powerMode: false,
+      theme: 'mono',
+      twist: 'Pure Classic',
+      blockers: [],
+      accent: '#e2e6ee',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#9ea6b5"/><circle cx="20" cy="21" r="11" fill="#1a1d24"/><circle cx="16" cy="19.5" r="3" fill="none" stroke="#eef2f8" stroke-width="1.9"/><circle cx="24" cy="19.5" r="3" fill="none" stroke="#eef2f8" stroke-width="1.9"/><line x1="19" y1="19.5" x2="21" y2="19.5" stroke="#eef2f8" stroke-width="1.8"/><path d="M16 25.5h8" stroke="#cfd6e3" stroke-width="2" stroke-linecap="round"/></svg>`,
+      banter: {
+        start: 'No powers here. Pure 4-in-a-row.',
+        threat: 'A classic trap…',
+        bomb: 'No bombs on my table.',
+        win: 'Impressive pure strategy.',
+        loss: 'Fundamentals always win.'
+      }
+    },
+    {
+      id: 6,
+      name: 'Nyx',
+      title: 'Chaos Alchemist',
+      difficulty: 'hard',
+      variant: 'classic',
+      powerMode: true,
+      theme: 'neon',
+      twist: 'Cross Stones',
+      blockers: [[4, 2], [4, 4], [2, 3]],
+      accent: '#38f3ff',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#3250e6"/><path d="M10 22a10 10 0 1 1 20 0v7H10v-7Z" fill="#0d1130"/><polygon points="15,19 18,17.5 18,21" fill="#38f3ff"/><polygon points="25,19 22,17.5 22,21" fill="#ff4fd8"/><path d="M16 25q4 2.8 8 0" fill="none" stroke="#a6c8ff" stroke-width="2" stroke-linecap="round"/></svg>`,
+      banter: {
+        start: 'Gravity bends around my stones!',
+        threat: 'Feel the chaos building!',
+        bomb: 'Beautiful chain reaction!',
+        win: 'You tamed the chaos!',
+        loss: 'The board belongs to Nyx!'
+      }
+    },
+    {
+      id: 7,
+      name: 'Vex',
+      title: 'Grandmaster',
+      difficulty: 'hard',
+      variant: 'grand',
+      powerMode: true,
+      theme: 'ocean',
+      twist: 'Grand 9×7 · Connect 5',
+      blockers: [[6, 4]],
+      accent: '#ff6f61',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#e85d56"/><circle cx="20" cy="21" r="11" fill="#18222e"/><path d="M13 13l3.5-4 3.5 3.5L23.5 9 27 13Z" fill="#ffd166"/><circle cx="16" cy="20" r="2" fill="#ffd166"/><circle cx="24" cy="20" r="2" fill="#ffd166"/><path d="M16 25.5h8" stroke="#ff9b93" stroke-width="2" stroke-linecap="round"/></svg>`,
+      banter: {
+        start: 'Grand 9×7—line up FIVE to beat me.',
+        threat: 'Four down… one more!',
+        bomb: 'Bold crater on the Grand board!',
+        win: 'Worthy of the Grand table!',
+        loss: 'Five in a row is an art.'
+      }
+    },
+    {
+      id: 8,
+      name: 'Kubo',
+      title: 'Tabletop Sovereign',
+      difficulty: 'expert',
+      variant: 'classic',
+      powerMode: true,
+      theme: 'classic',
+      twist: 'Final Boss',
+      blockers: [[5, 2], [5, 4], [3, 3]],
+      accent: '#ffd166',
+      avatarSvg: `<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="19" fill="#f5b82e"/><circle cx="20" cy="21.5" r="11" fill="#1c1410"/><path d="M11 15l3-6 6 4 6-4 3 6Z" fill="#ffd166"/><circle cx="16" cy="21" r="2.2" fill="#ff5e6c"/><circle cx="24" cy="21" r="2.2" fill="#ff5e6c"/><path d="M15.5 26q4.5 2.5 9 0" fill="none" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+      banter: {
+        start: 'Welcome to the Sovereign table.',
+        threat: 'One slip and it is over.',
+        bomb: 'Impressive blast, challenger!',
+        win: 'The crown is yours, Champion!',
+        loss: 'The throne stands undefeated.'
+      }
+    }
+  ];
 
   const OUTCOME_QUOTES = {
     win: [
@@ -118,7 +302,10 @@
     { id: 'draws_10',        title: 'Tied up',                   desc: 'Draw 10 matches',                                            badge: '10',  tone: 'teal',   target: 10,   progress: (a) => a.totalTied },
     { id: 'go_big',          title: 'Go big',                    desc: 'Win on the Grand board',                                     badge: '9×7', tone: 'gold' },
     { id: 'puzzle_solver',   title: 'Puzzle solver',             desc: 'Solve your first daily puzzle',                              badge: '🧩',  tone: 'teal' },
-    { id: 'puzzle_streak_7', title: 'Puzzle streak',             desc: 'Solve 7 daily puzzles in a row',                             badge: '7D',  tone: 'gold',   target: 7,    progress: (a) => a.dailyBestStreak }
+    { id: 'puzzle_streak_7', title: 'Puzzle streak',             desc: 'Solve 7 daily puzzles in a row',                             badge: '7D',  tone: 'gold',   target: 7,    progress: (a) => a.dailyBestStreak },
+    { id: 'power_blast',     title: 'Demolition expert',         desc: 'Clear 3 or more tiles with one Bomb disc',                   badge: '💥',  tone: 'red' },
+    { id: 'tour_halfway',    title: 'Tour contender',            desc: 'Defeat 4 rivals in Tabletop Tour',                           badge: 'IV',  tone: 'teal',   target: 4,    progress: (a) => a.tourCleared },
+    { id: 'tour_champion',   title: 'Tabletop sovereign',        desc: 'Defeat all 8 rivals in Tabletop Tour',                       badge: '👑',  tone: 'gold',   target: 8,    progress: (a) => a.tourCleared }
   ];
 
   /* ==================== VERSIONED PERSISTENCE (stackfour.v2, strictly backward-compatible) ==================== */
@@ -147,6 +334,7 @@
         colorblind: false,
         highContrast: false,
         sound: true,
+        music: true,
         vibration: true,
         reducedMotion: false
       },
@@ -155,6 +343,10 @@
       achievements: {
         unlocked: {},
         seenCount: 0
+      },
+      tour: {
+        unlockedStage: 1,
+        stars: {}
       },
       lastOutcome: null,
       lastConfig: null,
@@ -168,6 +360,7 @@
       },
       recentRooms: [],
       tutorialSeen: false,
+      onboardSeen: false,
       installDismissed: false
     };
   }
@@ -203,6 +396,12 @@
           seenCount: Number(parsed.achievements.seenCount || 0)
         };
       }
+      if (parsed.tour && typeof parsed.tour === 'object') {
+        base.tour = {
+          unlockedStage: Math.max(1, Math.min(TOUR_STAGES.length, Number(parsed.tour.unlockedStage || 1))),
+          stars: { ...(parsed.tour.stars || {}) }
+        };
+      }
       if (parsed.lastOutcome) base.lastOutcome = parsed.lastOutcome;
       if (parsed.lastConfig && typeof parsed.lastConfig === 'object') {
         base.lastConfig = parsed.lastConfig;
@@ -227,6 +426,7 @@
       // If an older save already has played games, treat tutorial as seen so returning players aren't interrupted
       const hadPriorGames = BUCKETS.some((b) => base.statsByBucket[b.key].games > 0);
       base.tutorialSeen = Boolean(parsed.tutorialSeen || hadPriorGames);
+      base.onboardSeen = Boolean(parsed.onboardSeen);
       base.installDismissed = Boolean(parsed.installDismissed);
       return base;
     } catch {
@@ -264,6 +464,7 @@
       bestRun[b.key] = s.bestRun;
     });
 
+    const tourCleared = Object.values(persisted.tour?.stars || {}).filter((n) => Number(n) > 0).length;
     return {
       totalGames,
       totalWins,
@@ -272,23 +473,73 @@
       totalTimeMs,
       maxStreak,
       bestRun,
+      tourCleared,
       dailyBestStreak: Math.max(persisted.daily.streak || 0, persisted.daily.bestStreak || 0)
     };
   }
 
-  /* ==================== WARM WEB AUDIO SYNTH & HAPTICS ==================== */
+  /* ==================== WARM WEB AUDIO SYNTH, AMBIENT MUSIC & HAPTICS ==================== */
   class TabletopAudio {
     constructor() {
       this.ctx = null;
       this.noiseBuffer = null;
+      this.hasUserGesture = false;
+      this.adMuted = false;
+      this.platformMuted = false;
+      this.musicTimer = null;
+      this.musicStep = 0;
+      this.musicMaster = null;
     }
 
     isEnabled() {
-      return Boolean(persisted.settings.sound);
+      return Boolean(persisted.settings.sound) && !this.adMuted && !this.platformMuted;
     }
 
-    ensureContext() {
-      if (!this.isEnabled()) return null;
+    isMusicEnabled() {
+      return Boolean(persisted.settings.music) && Boolean(persisted.settings.sound) && !this.adMuted && !this.platformMuted && !document.hidden;
+    }
+
+    unlockFromGesture() {
+      this.hasUserGesture = true;
+      if (this.ctx && this.ctx.state === 'suspended' && (this.isEnabled() || this.isMusicEnabled())) {
+        this.ctx.resume().catch(() => {});
+      }
+      this.syncMusic();
+    }
+
+    setAdMuted(muted) {
+      this.adMuted = Boolean(muted);
+      if (this.adMuted) {
+        this.stopMusic();
+        if (this.ctx && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+      } else {
+        if ((this.isEnabled() || this.isMusicEnabled()) && this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.syncMusic();
+      }
+    }
+
+    setPlatformMuted(muted) {
+      this.platformMuted = Boolean(muted);
+      if (this.platformMuted) {
+        this.stopMusic();
+        if (this.ctx && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+      } else {
+        if ((this.isEnabled() || this.isMusicEnabled()) && this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.syncMusic();
+      }
+    }
+
+    ensureContext({ forMusic = false } = {}) {
+      if (!this.hasUserGesture) return null;
+      if (forMusic ? !this.isMusicEnabled() : !this.isEnabled()) return null;
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
@@ -299,6 +550,91 @@
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
+    }
+
+    syncMusic() {
+      if (!this.isMusicEnabled() || !this.hasUserGesture) {
+        this.stopMusic();
+        return;
+      }
+      if (this.musicTimer) return;
+      const ctx = this.ensureContext({ forMusic: true });
+      if (!ctx) return;
+
+      if (!this.musicMaster) {
+        this.musicMaster = ctx.createGain();
+        this.musicMaster.gain.setValueAtTime(0.055, ctx.currentTime);
+        this.musicMaster.connect(ctx.destination);
+      }
+
+      const chords = [
+        [261.63, 329.63, 392.00, 493.88],
+        [220.00, 261.63, 329.63, 392.00],
+        [174.61, 220.00, 261.63, 329.63],
+        [196.00, 246.94, 293.66, 392.00]
+      ];
+      const melody = [
+        523.25, 0, 659.25, 587.33, 493.88, 0, 392.00, 0,
+        440.00, 0, 523.25, 493.88, 392.00, 0, 329.63, 0
+      ];
+
+      const scheduleBeat = () => {
+        if (!this.isMusicEnabled() || !this.ctx || this.ctx.state !== 'running') {
+          this.stopMusic();
+          return;
+        }
+        const now = this.ctx.currentTime;
+        const step = this.musicStep % 16;
+        const chordIdx = Math.floor(step / 4);
+
+        if (step % 4 === 0) {
+          const chord = chords[chordIdx];
+          chord.forEach((freq) => {
+            const osc = this.ctx.createOscillator();
+            const lpf = this.ctx.createBiquadFilter();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            lpf.type = 'lowpass';
+            lpf.frequency.setValueAtTime(750, now);
+            g.gain.setValueAtTime(0.0005, now);
+            g.gain.linearRampToValueAtTime(0.14, now + 0.18);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + 1.95);
+            osc.connect(lpf);
+            lpf.connect(g);
+            g.connect(this.musicMaster);
+            osc.start(now);
+            osc.stop(now + 2.0);
+          });
+        }
+
+        const note = melody[step];
+        if (note > 0) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(note, now);
+          g.gain.setValueAtTime(0.0005, now);
+          g.gain.linearRampToValueAtTime(0.24, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0008, now + 0.34);
+          osc.connect(g);
+          g.connect(this.musicMaster);
+          osc.start(now);
+          osc.stop(now + 0.36);
+        }
+
+        this.musicStep = (this.musicStep + 1) % 16;
+      };
+
+      scheduleBeat();
+      this.musicTimer = setInterval(scheduleBeat, 520);
+    }
+
+    stopMusic() {
+      if (this.musicTimer) {
+        clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
     }
 
     createNoiseBuffer(ctx) {
@@ -471,6 +807,98 @@
         osc.stop(t + 0.32);
       });
     }
+
+    playBomb() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.34);
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(420, now);
+      lpf.frequency.exponentialRampToValueAtTime(90, now + 0.34);
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.connect(lpf);
+      lpf.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.4);
+
+      if (this.noiseBuffer) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bpf = ctx.createBiquadFilter();
+        bpf.type = 'lowpass';
+        bpf.frequency.setValueAtTime(1400, now);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.24, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        src.connect(bpf);
+        bpf.connect(ng);
+        ng.connect(ctx.destination);
+        src.start(now);
+        src.stop(now + 0.26);
+      }
+    }
+
+    playWild() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const t = ctx.currentTime + idx * 0.045;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.22);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    }
+
+    playPop() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.08);
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    playThreat() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.setValueAtTime(784, now + 0.07);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
   }
 
   const audio = new TabletopAudio();
@@ -492,14 +920,17 @@
     activeTab: 'play',
     returnTab: 'play',
     pendingInviteCode: null,
-    mode: 'cpu',     // 'cpu' | 'local' | 'online' | 'daily'
+    mode: 'cpu',     // 'cpu' | 'local' | 'online' | 'daily' | 'tour'
     difficulty: 'medium',
     variant: 'classic',
+    powerMode: true,
+    tourStage: null, // 1..8 when in Tabletop Tour mode
 
     rows: 6,
     cols: 7,
     connect: 4,
     board: [],
+    initialBoard: null,
     history: [],
     currentPlayer: 1,
     startingPlayer: 1,
@@ -508,6 +939,16 @@
     winCells: [],
     winLines: [],
     lastAwardedPoints: 0,
+
+    // Power Stack charges & armed power
+    activePower: null, // null | 'bomb' | 'wild' | 'pop'
+    powers: {
+      1: { bomb: 1, wild: 1, pop: 1 },
+      2: { bomb: 1, wild: 1, pop: 1 }
+    },
+    maxBombClearedThisRound: 0,
+    banterTimer: null,
+    lastTourStarsEarned: 0,
 
     scores: { 1: 0, 2: 0 },
     round: 1,
@@ -566,7 +1007,8 @@
   const sheetDraft = {
     mode: 'cpu',
     difficulty: 'medium',
-    variant: 'classic'
+    variant: 'classic',
+    powerMode: true
   };
 
   /* ==================== DOM REFERENCES ==================== */
@@ -598,9 +1040,14 @@
     moreAchCount: $('more-ach-count'),
     moreHsSub: $('more-hs-sub'),
     titleModeGroup: $('title-mode-group'),
+    titleRulesetGroup: $('title-ruleset-group'),
     titleDifficultyGroup: $('title-difficulty-group'),
     titleDifficultyPills: $('title-difficulty-pills'),
     titleVariantGroup: $('title-variant-group'),
+    titleTourSub: $('title-tour-sub'),
+    titleTourStars: $('title-tour-stars'),
+    btnTitleTourPlay: $('btn-title-tour-play'),
+    btnTitleDaily: $('btn-title-daily'),
     btnStartPlay: $('btn-start-play'),
     btnHelpShowTutorial: $('btn-help-show-tutorial'),
     btnSettingsResetData: $('btn-settings-reset-data'),
@@ -621,6 +1068,8 @@
     scoreHud: document.querySelector('.score-hud'),
     badgeP1: $('badge-p1'),
     badgeP2: $('badge-p2'),
+    avatarCpuSvg: $('avatar-cpu-svg'),
+    avatarRivalSlot: $('avatar-rival-slot'),
     nameP1: $('name-p1'),
     nameP2: $('name-p2'),
     scoreP1: $('score-p1'),
@@ -635,6 +1084,8 @@
     turnBannerWrap: $('turn-banner-wrap'),
     turnBanner: $('turn-banner'),
     turnBannerText: $('turn-banner-text'),
+    rivalBanter: $('rival-banter'),
+    rivalBanterText: $('rival-banter-text'),
 
     // Board
     boardStage: $('board-stage'),
@@ -648,6 +1099,19 @@
     boardFrontplate: $('board-frontplate'),
     boardColumnsLayer: $('board-columns-layer'),
     boardWinLayer: $('board-win-layer'),
+    boardFxLayer: $('board-fx-layer'),
+    gameplayOnboard: $('gameplay-onboard'),
+    btnOnboardSkip: $('btn-onboard-skip'),
+
+    // Power Stack Tactical Tray
+    powerTray: $('power-tray'),
+    btnPowerBomb: $('btn-power-bomb'),
+    btnPowerWild: $('btn-power-wild'),
+    btnPowerPop: $('btn-power-pop'),
+    powerCountBomb: $('power-count-bomb'),
+    powerCountWild: $('power-count-wild'),
+    powerCountPop: $('power-count-pop'),
+    powerHintBar: $('power-hint-bar'),
 
     // Replay bar & Action dock
     replayBar: $('replay-bar'),
@@ -671,6 +1135,7 @@
     sideStatStreak: $('side-stat-streak'),
     sideStatPoints: $('side-stat-points'),
     sidebarRestart: $('sidebar-restart'),
+    sidebarDaily: $('sidebar-daily'),
     sidebarGoTitle: $('sidebar-go-title'),
 
     // Sheets
@@ -684,20 +1149,27 @@
     sheetSettings: $('sheet-settings'),
     sheetHelp: $('sheet-help'),
     sheetConfirmReset: $('sheet-confirm-reset'),
+    sheetTour: $('sheet-tour'),
+    tourSheetProgress: $('tour-sheet-progress'),
+    tourStageList: $('tour-stage-list'),
 
     // New game sheet
     sheetModeGroup: $('sheet-mode-group'),
+    sheetRulesetGroup: $('sheet-ruleset-group'),
+    sheetRulesetPills: $('sheet-ruleset-pills'),
     sheetDifficultyGroup: $('sheet-difficulty-group'),
     sheetDifficultyPills: $('sheet-difficulty-pills'),
     sheetVariantGroup: $('sheet-variant-group'),
     btnSheetResetScores: $('btn-sheet-reset-scores'),
     btnSheetStart: $('btn-sheet-start'),
 
-    // Retro Game Over sheet
+    // Game Over sheet
     resultBanner: $('result-banner'),
     resultBannerTitle: $('result-banner-title'),
+    resultTourStars: $('result-tour-stars'),
     resultQuote: $('result-quote'),
     resultDetail: $('result-detail'),
+    btnResultNextRival: $('btn-result-next-rival'),
     btnResultRematch: $('btn-result-rematch'),
     resultSecondaryActions: $('result-secondary-actions'),
     btnResultReplay: $('btn-result-replay'),
@@ -771,6 +1243,7 @@
     recentRoomsList: $('recent-rooms-list'),
 
     // Menu & PWA
+    menuDailyPuzzle: $('menu-daily-puzzle'),
     menuQuickRematch: $('menu-quick-rematch'),
     menuInstallApp: $('menu-install-app'),
     menuGoTitle: $('menu-go-title')
@@ -797,8 +1270,17 @@
     return localDateKey(d);
   }
 
+  function currentTourStageObj() {
+    if (state.mode !== 'tour' || !state.tourStage) return null;
+    return TOUR_STAGES.find((s) => s.id === state.tourStage) || null;
+  }
+
+  function isVsBotMode() {
+    return state.mode === 'cpu' || state.mode === 'daily' || state.mode === 'tour';
+  }
+
   function currentBucketKey() {
-    if (state.mode === 'cpu') return state.difficulty;
+    if (state.mode === 'cpu' || state.mode === 'tour') return state.difficulty;
     if (state.mode === 'online') return 'online';
     return 'local';
   }
@@ -825,12 +1307,16 @@
   }
 
   function playerLabel(p) {
+    const rival = currentTourStageObj();
+    if (rival) return p === 1 ? 'You' : rival.name;
     if (state.mode === 'cpu' || state.mode === 'daily') return p === 1 ? 'You' : 'Computer';
     if (state.mode === 'online') return p === state.online.localPlayer ? 'You' : 'Opponent';
     return p === 1 ? 'Player 1' : 'Player 2';
   }
 
   function playerShortName(p) {
+    const rival = currentTourStageObj();
+    if (rival) return p === 1 ? 'You' : rival.name;
     if (state.mode === 'cpu' || state.mode === 'daily') return p === 1 ? 'You' : 'Bot';
     if (state.mode === 'online') return p === state.online.localPlayer ? 'You' : 'Rival';
     return p === 1 ? 'P1' : 'P2';
@@ -841,7 +1327,7 @@
     if (state.replay.active) return false;
     if (state.status !== 'playing') return false;
     if (state.isAnimatingDrop || state.isAiThinking) return false;
-    if ((state.mode === 'cpu' || state.mode === 'daily') && state.currentPlayer === 2) return false;
+    if (isVsBotMode() && state.currentPlayer === 2) return false;
     if (state.mode === 'online') {
       if (state.online.status !== 'connected') return false;
       if (state.currentPlayer !== state.online.localPlayer) return false;
@@ -967,14 +1453,22 @@
       });
     });
 
+    const effectiveSound = Boolean(sound) && !audio.platformMuted;
     document.querySelectorAll('[data-setting-toggle]').forEach((input) => {
       const key = input.dataset.settingToggle;
-      if (key in persisted.settings) {
+      if (key === 'sound') {
+        input.checked = effectiveSound;
+        input.disabled = Boolean(audio.platformMuted);
+      } else if (key === 'music') {
+        input.checked = Boolean(persisted.settings.music) && effectiveSound;
+        input.disabled = Boolean(audio.platformMuted) || !Boolean(sound);
+      } else if (key in persisted.settings) {
         input.checked = Boolean(persisted.settings[key]);
       }
     });
-    dom.btnSoundToggle.setAttribute('aria-pressed', String(Boolean(sound)));
-    dom.btnTitleSound.setAttribute('aria-pressed', String(Boolean(sound)));
+    dom.btnSoundToggle.setAttribute('aria-pressed', String(effectiveSound));
+    dom.btnTitleSound.setAttribute('aria-pressed', String(effectiveSound));
+    audio.syncMusic();
 
     const metaColors = {
       classic: '#1d1815',
@@ -996,11 +1490,31 @@
   }
 
   function toggleSoundSetting() {
+    if (audio.platformMuted) {
+      applySettings();
+      showToast('Muted by portal audio setting');
+      return;
+    }
     persisted.settings.sound = !persisted.settings.sound;
     savePersisted();
     applySettings();
-    if (persisted.settings.sound) audio.playTap();
-    showToast(persisted.settings.sound ? 'Sound on' : 'Sound muted');
+    if (audio.isEnabled()) audio.playTap();
+    showToast(audio.isEnabled() ? 'Sound on' : 'Sound muted');
+  }
+
+  function syncGameplayState() {
+    const isPlayable =
+      state.screen === 'game' &&
+      state.status === 'playing' &&
+      !state.replay.active &&
+      !activeSheet &&
+      dom.tutorialOverlay.hidden &&
+      !platform.isAdActive();
+    if (isPlayable) {
+      platform.gameplayStart();
+    } else {
+      platform.gameplayStop();
+    }
   }
 
   /* ==================== BOTTOM SHEET MANAGER ==================== */
@@ -1010,6 +1524,7 @@
   function openSheet(sheetId, { fromMore = false } = {}) {
     if (sheetId === 'sheet-online') {
       closeSheet();
+      if (platform.isCrazyGames) return;
       if (state.screen !== 'title') {
         clearPendingTimers();
         saveActiveGameSnapshot();
@@ -1051,6 +1566,7 @@
     }
     if (sheetId === 'sheet-highscore') renderHighScores();
     if (sheetId === 'sheet-new-game') syncNewGameSheetDraft();
+    if (sheetId === 'sheet-tour') renderTourSheet();
 
     if (sheetId === 'sheet-result') {
       clearFloatingToast();
@@ -1060,6 +1576,7 @@
     dom.sheetBackdrop.hidden = false;
     target.hidden = false;
     activeSheet = target;
+    syncGameplayState();
 
     const scrollArea = target.querySelector('.retro-scroll-body, .retro-gameover-scroll, .sheet-body');
     if (scrollArea) scrollArea.scrollTop = 0;
@@ -1095,6 +1612,7 @@
       lastFocusBeforeSheet.focus();
       lastFocusBeforeSheet = null;
     }
+    syncGameplayState();
   }
 
   /* ==================== BOARD GEOMETRY & SMOOTH RADIAL HOLES ==================== */
@@ -1327,10 +1845,12 @@
   };
 
   function updatePreviewDiscAppearance() {
-    const visible = canHumanActNow();
+    const visible = canHumanActNow() && state.activePower !== 'pop';
     dom.previewMover.classList.toggle('is-visible', visible);
-    dom.previewDisc.classList.toggle('disc-p1', state.currentPlayer === 1);
-    dom.previewDisc.classList.toggle('disc-p2', state.currentPlayer === 2);
+    dom.previewDisc.classList.toggle('disc-p1', state.currentPlayer === 1 && state.activePower !== 'wild' && state.activePower !== 'bomb');
+    dom.previewDisc.classList.toggle('disc-p2', state.currentPlayer === 2 && state.activePower !== 'wild' && state.activePower !== 'bomb');
+    dom.previewDisc.classList.toggle('disc-wild', state.activePower === 'wild');
+    dom.previewDisc.classList.toggle('disc-bomb', state.activePower === 'bomb');
   }
 
   function setHoveredColumn(col, playSound = false, source = 'none') {
@@ -1342,7 +1862,14 @@
       const showHover = source === 'mouse' && idx === clamped && canHumanActNow();
       btn.classList.toggle('is-hovered', showHover);
       btn.classList.toggle('is-kbd-selected', source === 'keyboard' && idx === clamped && canHumanActNow());
-      btn.classList.toggle('is-full', getDropRow(state.board, idx) === -1);
+      if (state.activePower === 'pop') {
+        const canPop = canPopOutColumn(state.board, idx, state.currentPlayer);
+        btn.classList.toggle('is-full', !canPop);
+        btn.classList.toggle('is-pop-target', canPop);
+      } else {
+        btn.classList.toggle('is-full', getDropRow(state.board, idx) === -1);
+        btn.classList.remove('is-pop-target');
+      }
     });
 
     if (source === 'keyboard') {
@@ -1365,7 +1892,7 @@
     });
   }
 
-  /* ==================== BOARD LOGIC, WIN & THREAT DETECTION ==================== */
+  /* ==================== BOARD LOGIC, POWER STACK, WIN & THREAT DETECTION ==================== */
   function createEmptyBoard(rows, cols) {
     return Array.from({ length: rows }, () => Array(cols).fill(0));
   }
@@ -1374,12 +1901,76 @@
     return board.map((row) => row.slice());
   }
 
+  function cellMatchesPlayer(val, player) {
+    return val === player || val === CELL_WILD;
+  }
+
+  // Top-down gravity drop (works with both normal discs and floating Stone Blockers)
   function getDropRow(board, col) {
     if (col < 0 || col >= board[0].length) return -1;
-    for (let r = board.length - 1; r >= 0; r--) {
-      if (board[r][col] === 0) return r;
+    if (board[0][col] !== 0) return -1;
+    let r = 0;
+    while (r + 1 < board.length && board[r + 1][col] === 0) {
+      r++;
     }
-    return -1;
+    return r;
+  }
+
+  function canPopOutColumn(board, col, player) {
+    if (!board.length || col < 0 || col >= board[0].length) return false;
+    const bottomVal = board[board.length - 1][col];
+    return bottomVal === player || bottomVal === CELL_WILD;
+  }
+
+  // Drops all movable discs (1, 2, 3) downward within each column while keeping Stone Blockers (4) fixed
+  function applyGravityToBoard(board) {
+    const rows = board.length;
+    const cols = board[0].length;
+    const next = cloneBoard(board);
+    for (let c = 0; c < cols; c++) {
+      let writeR = rows - 1;
+      for (let r = rows - 1; r >= 0; r--) {
+        const val = next[r][c];
+        if (val === CELL_BLOCKER) {
+          writeR = r - 1;
+        } else if (val !== 0) {
+          if (writeR !== r) {
+            next[writeR][c] = val;
+            next[r][c] = 0;
+          }
+          writeR--;
+        }
+      }
+    }
+    return next;
+  }
+
+  // Blasts 3x3 crater centered at (row, col) and returns { board, cleared }
+  function simulateBombMove(board, row, col) {
+    const next = cloneBoard(board);
+    const rows = next.length;
+    const cols = next[0].length;
+    let cleared = 0;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = row + dr;
+        const nc = col + dc;
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+          if (next[nr][nc] !== 0) {
+            cleared++;
+            next[nr][nc] = 0;
+          }
+        }
+      }
+    }
+    return { board: applyGravityToBoard(next), cleared };
+  }
+
+  // Pops bottom disc in col and shifts column above down (stops at any Stone Blocker)
+  function simulatePopOutMove(board, col) {
+    const next = cloneBoard(board);
+    next[next.length - 1][col] = 0;
+    return applyGravityToBoard(next);
   }
 
   function isBoardFull(board) {
@@ -1404,7 +1995,7 @@
           let empty = 0;
           for (let k = 0; k < 4; k++) {
             const val = board[r + dr * k][c + dc * k];
-            if (val === player) mine++;
+            if (cellMatchesPlayer(val, player)) mine++;
             else if (val === 0) empty++;
           }
           if (mine === 3 && empty === 1) return true;
@@ -1412,6 +2003,26 @@
       }
     }
     return false;
+  }
+
+  // Returns immediate playable winning columns & threatening discs for live tension glow
+  function findImmediateThreats(board, connect) {
+    const threats = { 1: [], 2: [] };
+    const cols = board[0].length;
+    const work = cloneBoard(board);
+    for (const p of [1, 2]) {
+      for (let c = 0; c < cols; c++) {
+        const r = getDropRow(work, c);
+        if (r === -1) continue;
+        work[r][c] = p;
+        const win = findWinningResult(work, p, connect);
+        work[r][c] = 0;
+        if (win) {
+          threats[p].push({ col: c, row: r, cells: win.winCells });
+        }
+      }
+    }
+    return threats;
   }
 
   function findWinningResult(board, player, connect) {
@@ -1424,17 +2035,17 @@
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        if (board[r][c] !== player) continue;
+        if (!cellMatchesPlayer(board[r][c], player)) continue;
         for (const [dr, dc] of dirs) {
           const prevR = r - dr;
           const prevC = c - dc;
-          if (prevR >= 0 && prevR < rows && prevC >= 0 && prevC < cols && board[prevR][prevC] === player) {
+          if (prevR >= 0 && prevR < rows && prevC >= 0 && prevC < cols && cellMatchesPlayer(board[prevR][prevC], player)) {
             continue;
           }
           const line = [];
           let nr = r;
           let nc = c;
-          while (nr >= 0 && nr < rows && nc >= 0 && nc < cols && board[nr][nc] === player) {
+          while (nr >= 0 && nr < rows && nc >= 0 && nc < cols && cellMatchesPlayer(board[nr][nc], player)) {
             line.push({ r: nr, c: nc });
             nr += dr;
             nc += dc;
@@ -1476,12 +2087,12 @@
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        if (board[r][c] !== player) continue;
+        if (!cellMatchesPlayer(board[r][c], player)) continue;
         for (const [dr, dc] of dirs) {
           let count = 1;
           let nr = r + dr;
           let nc = c + dc;
-          while (nr >= 0 && nr < rows && nc >= 0 && nc < cols && board[nr][nc] === player) {
+          while (nr >= 0 && nr < rows && nc >= 0 && nc < cols && cellMatchesPlayer(board[nr][nc], player)) {
             count++;
             if (count >= connect) return true;
             nr += dr;
@@ -1530,13 +2141,21 @@
           let meCount = 0;
           let oppCount = 0;
           let emptyCount = 0;
+          let blocked = false;
           for (let k = 0; k < connect; k++) {
             const val = board[r + dr * k][c + dc * k];
+            if (val === CELL_BLOCKER) {
+              blocked = true;
+              break;
+            }
             if (val === aiPlayer) meCount++;
             else if (val === oppPlayer) oppCount++;
+            else if (val === CELL_WILD) { meCount++; oppCount++; }
             else emptyCount++;
           }
-          score += scoreWindow(meCount, oppCount, emptyCount, connect);
+          if (!blocked) {
+            score += scoreWindow(meCount, oppCount, emptyCount, connect);
+          }
         }
       }
     }
@@ -1671,6 +2290,81 @@
 
   function computeBestMove(board, player, connect, difficultyKey) {
     return computeBestMoveWithScores(board, player, connect, difficultyKey).bestCol;
+  }
+
+  // Power-aware AI decision: checks Pop-Out win, Bomb chain/defense, Wild fork, else standard minimax
+  function computeBestPowerMove(board, player, connect, difficultyKey, powerBag) {
+    const validCols = getValidColumnsOrdered(board);
+    const opp = player === 1 ? 2 : 1;
+
+    // 1. Standard immediate win always comes first (save powers!)
+    const work = cloneBoard(board);
+    for (const c of validCols) {
+      const r = getDropRow(work, c);
+      if (r === -1) continue;
+      work[r][c] = player;
+      const wins = hasImmediateWin(work, player, connect);
+      work[r][c] = 0;
+      if (wins && !(difficultyKey === 'easy' && Math.random() < 0.25)) {
+        return { col: c, power: null };
+      }
+    }
+
+    // 2. Pop-Out immediate win
+    if (powerBag && powerBag.pop > 0) {
+      for (let c = 0; c < board[0].length; c++) {
+        if (!canPopOutColumn(board, c, player)) continue;
+        const nextB = simulatePopOutMove(board, c);
+        if (hasImmediateWin(nextB, player, connect) && !hasImmediateWin(nextB, opp, connect)) {
+          return { col: c, power: 'pop' };
+        }
+      }
+    }
+
+    // 3. Bomb immediate chain-reaction win OR breaking an unblockable opponent fork (2+ threats)
+    if (powerBag && powerBag.bomb > 0 && state.history.length >= 5) {
+      const threats = findImmediateThreats(board, connect);
+      for (const c of validCols) {
+        const r = getDropRow(board, c);
+        if (r === -1) continue;
+        const { board: afterBomb } = simulateBombMove(board, r, c);
+        if (hasImmediateWin(afterBomb, player, connect)) {
+          return { col: c, power: 'bomb' };
+        }
+      }
+      if (threats[opp].length >= 2) {
+        let bestCol = -1;
+        let bestThreatLeft = threats[opp].length;
+        for (const c of validCols) {
+          const r = getDropRow(board, c);
+          if (r === -1) continue;
+          const { board: afterBomb, cleared } = simulateBombMove(board, r, c);
+          if (cleared < 2 || hasImmediateWin(afterBomb, opp, connect)) continue;
+          const rem = findImmediateThreats(afterBomb, connect)[opp].length;
+          if (rem < bestThreatLeft) {
+            bestThreatLeft = rem;
+            bestCol = c;
+          }
+        }
+        if (bestCol !== -1) return { col: bestCol, power: 'bomb' };
+      }
+    }
+
+    const baseCol = computeBestMove(board, player, connect, difficultyKey);
+
+    // 4. Mid-game dramatic power spice for Medium/Hard/Expert rivals (never gives opp immediate win)
+    if (powerBag && powerBag.bomb > 0 && state.history.length >= 8 && difficultyKey !== 'easy' && Math.random() < 0.14) {
+      for (const c of validCols) {
+        const r = getDropRow(board, c);
+        if (r === -1) continue;
+        const { board: afterBomb, cleared } = simulateBombMove(board, r, c);
+        if (cleared >= 3 && !hasImmediateWin(afterBomb, opp, connect) && evaluateBoard(afterBomb, player, connect) > evaluateBoard(board, player, connect) + 30) {
+          return { col: c, power: 'bomb' };
+        }
+      }
+    }
+
+    return { col: baseCol, power: null };
   }
 
   /* ==================== PART B #4: SEEDED DAILY PUZZLE GENERATOR & EXACT SOLVER ==================== */
@@ -1935,16 +2629,20 @@
     updatePreviewDiscAppearance();
     setHoveredColumn(state.hoveredCol, false, 'none');
     updateDockButtons();
+    syncGameplayState();
   }
 
-  /* ==================== DISC DOM & DROP PHYSICS ==================== */
-  function createDiscElement(r, c, player) {
+  /* ==================== DISC DOM, SPECIAL TILES & JUICE FX ==================== */
+  function createDiscElement(r, c, cellVal) {
     const { w, h } = boardSvgDimensions();
     const { cx, cy } = cellCenterSvg(r, c);
     const half = DISC_UNIT / 2;
 
     const disc = document.createElement('div');
-    disc.className = `disc disc-p${player}`;
+    let cls = `disc disc-p${cellVal}`;
+    if (cellVal === CELL_WILD) cls = 'disc disc-wild';
+    else if (cellVal === CELL_BLOCKER) cls = 'disc disc-blocker';
+    disc.className = cls;
     disc.dataset.row = String(r);
     disc.dataset.col = String(c);
     disc.style.left = `${((cx - half) / w) * 100}%`;
@@ -1952,21 +2650,150 @@
     disc.style.width = `${(DISC_UNIT / w) * 100}%`;
     disc.style.height = `${(DISC_UNIT / h) * 100}%`;
 
-    // Part B #7: Red = ring pattern, Gold = dot pattern
-    disc.innerHTML = `
-      <div class="disc-body">
-        <span class="disc-milling"></span>
-        <span class="disc-inner"></span>
-        <span class="disc-gloss"></span>
-        <svg class="disc-mark disc-mark-ring" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="22" fill="none" stroke="currentColor" stroke-width="10"/>
-        </svg>
-        <svg class="disc-mark disc-mark-dot" viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="17" fill="currentColor"/>
-        </svg>
-      </div>
-    `;
+    if (cellVal === CELL_BLOCKER) {
+      disc.innerHTML = `
+        <div class="disc-body disc-body-blocker">
+          <svg class="blocker-rune" viewBox="0 0 100 100" aria-hidden="true">
+            <polygon points="50,18 78,34 78,66 50,82 22,66 22,34" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M35 50h30M50 35v30" stroke="currentColor" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+          </svg>
+        </div>
+      `;
+    } else if (cellVal === CELL_WILD) {
+      disc.innerHTML = `
+        <div class="disc-body disc-body-wild">
+          <span class="disc-milling"></span>
+          <span class="disc-inner"></span>
+          <span class="disc-gloss"></span>
+          <svg class="wild-star" viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M50 18 59.5 39 82 41.5 65 56.5 70 79 50 67.5 30 79 35 56.5 18 41.5 40.5 39Z" fill="currentColor"/>
+          </svg>
+        </div>
+      `;
+    } else {
+      disc.innerHTML = `
+        <div class="disc-body">
+          <span class="disc-milling"></span>
+          <span class="disc-inner"></span>
+          <span class="disc-gloss"></span>
+          <svg class="disc-mark disc-mark-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="22" fill="none" stroke="currentColor" stroke-width="10"/>
+          </svg>
+          <svg class="disc-mark disc-mark-dot" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="17" fill="currentColor"/>
+          </svg>
+        </div>
+      `;
+    }
     return disc;
+  }
+
+  function renderBoardFromMatrix(board) {
+    dom.boardDiscsLayer.innerHTML = '';
+    for (let r = 0; r < board.length; r++) {
+      for (let c = 0; c < board[0].length; c++) {
+        if (board[r][c] !== 0) {
+          dom.boardDiscsLayer.appendChild(createDiscElement(r, c, board[r][c]));
+        }
+      }
+    }
+  }
+
+  function cellCenterPercent(r, c) {
+    const { w, h } = boardSvgDimensions();
+    const { cx, cy } = cellCenterSvg(r, c);
+    return { xPct: (cx / w) * 100, yPct: (cy / h) * 100 };
+  }
+
+  function spawnImpactRing(r, c, tone = 'p1') {
+    if (isReducedMotion() || !dom.boardFxLayer) return;
+    const { xPct, yPct } = cellCenterPercent(r, c);
+    const ring = document.createElement('span');
+    ring.className = `fx-impact-ring is-${tone}`;
+    ring.style.left = `${xPct}%`;
+    ring.style.top = `${yPct}%`;
+    dom.boardFxLayer.appendChild(ring);
+    setTimeout(() => ring.remove(), 460);
+  }
+
+  function spawnBombExplosion(r, c) {
+    if (!dom.boardFxLayer) return;
+    const { xPct, yPct } = cellCenterPercent(r, c);
+    const blast = document.createElement('div');
+    blast.className = 'fx-bomb-blast';
+    blast.style.left = `${xPct}%`;
+    blast.style.top = `${yPct}%`;
+    dom.boardFxLayer.appendChild(blast);
+    setTimeout(() => blast.remove(), 620);
+
+    if (!isReducedMotion()) {
+      dom.boardShakeWrap.animate(
+        [
+          { transform: 'translate3d(0, 0, 0)' },
+          { transform: 'translate3d(-5px, 4px, 0)' },
+          { transform: 'translate3d(5px, -3px, 0)' },
+          { transform: 'translate3d(-3px, 3px, 0)' },
+          { transform: 'translate3d(2px, -1px, 0)' },
+          { transform: 'translate3d(0, 0, 0)' }
+        ],
+        { duration: 320, easing: 'ease-out' }
+      );
+    }
+  }
+
+  function spawnFloatingCallout(r, c, text, tone = 'gold') {
+    if (!dom.boardFxLayer) return;
+    const { xPct, yPct } = cellCenterPercent(r, c);
+    const el = document.createElement('div');
+    el.className = `fx-callout is-${tone}`;
+    el.textContent = text;
+    el.style.left = `${Math.max(18, Math.min(82, xPct))}%`;
+    el.style.top = `${Math.max(14, Math.min(84, yPct))}%`;
+    dom.boardFxLayer.appendChild(el);
+    setTimeout(() => el.remove(), 1150);
+  }
+
+  function updateThreatVisuals({ playSound = false } = {}) {
+    dom.boardDiscsLayer.querySelectorAll('.disc.is-threat-glow').forEach((d) => d.classList.remove('is-threat-glow'));
+    dom.boardColumnsLayer.querySelectorAll('.col-hitbox.is-danger-col').forEach((b) => b.classList.remove('is-danger-col'));
+    if (state.status !== 'playing' || state.replay.active) return;
+
+    const threats = findImmediateThreats(state.board, state.connect);
+    const nextThreatener = state.currentPlayer === 1 ? 2 : 1; // who might lose next or has match point
+    const activeThreats = threats[state.currentPlayer];
+    const dangerThreats = threats[nextThreatener];
+
+    const highlighted = new Set();
+    [...activeThreats, ...dangerThreats].forEach((t) => {
+      t.cells.forEach((cell) => highlighted.add(`${cell.r},${cell.c}`));
+      const colBtn = dom.boardColumnsLayer.querySelector(`.col-hitbox[data-col="${t.col}"]`);
+      if (colBtn) colBtn.classList.add('is-danger-col');
+    });
+
+    if (highlighted.size > 0) {
+      dom.boardDiscsLayer.querySelectorAll('.disc').forEach((disc) => {
+        if (highlighted.has(`${disc.dataset.row},${disc.dataset.col}`)) {
+          disc.classList.add('is-threat-glow');
+        }
+      });
+      if (playSound && (activeThreats.length > 0 || dangerThreats.length > 0)) {
+        audio.playThreat();
+      }
+    }
+  }
+
+  function showRivalBanter(line) {
+    if (!dom.rivalBanter || !dom.rivalBanterText || !line) return;
+    clearTimeout(state.banterTimer);
+    dom.rivalBanterText.textContent = `“${line}”`;
+    dom.rivalBanter.hidden = false;
+    dom.rivalBanter.classList.remove('is-visible');
+    void dom.rivalBanter.offsetWidth;
+    dom.rivalBanter.classList.add('is-visible');
+    state.banterTimer = setTimeout(() => {
+      dom.rivalBanter.classList.remove('is-visible');
+      setTimeout(() => { dom.rivalBanter.hidden = true; }, 220);
+    }, 3400);
   }
 
   function animateBoardImpact() {
@@ -2193,13 +3020,29 @@
   }
 
   function updateScoreHud() {
+    const rival = currentTourStageObj();
     dom.nameP1.textContent = playerShortName(1);
     dom.nameP2.textContent = playerShortName(2);
     dom.scoreP1.textContent = `${state.scores[1]} pts`;
     dom.scoreP2.textContent = `${state.scores[2]} pts`;
 
+    if (dom.avatarRivalSlot && dom.avatarCpuSvg) {
+      if (rival) {
+        dom.avatarRivalSlot.innerHTML = rival.avatarSvg;
+        dom.avatarRivalSlot.hidden = false;
+        dom.avatarCpuSvg.setAttribute('hidden', '');
+      } else {
+        dom.avatarRivalSlot.hidden = true;
+        dom.avatarCpuSvg.removeAttribute('hidden');
+      }
+      dom.scoreHud.classList.toggle('has-rival-avatar', Boolean(rival));
+    }
+
     if (state.mode === 'daily') {
       dom.roundCounter.textContent = `Win in ${state.daily.targetMoves}`;
+    } else if (rival) {
+      const earned = Number(persisted.tour?.stars?.[rival.id] || 0);
+      dom.roundCounter.textContent = `Stage ${rival.id}/8${earned ? ` · ${'★'.repeat(earned)}` : ''}`;
     } else {
       dom.roundCounter.textContent = `Round ${state.round}`;
     }
@@ -2216,11 +3059,15 @@
 
     const variantObj = VARIANTS[state.variant];
     if (state.mode === 'daily') {
-      dom.matchMetaText.textContent = `Daily Puzzle · Win in ${state.daily.targetMoves} moves`;
+      dom.matchMetaText.textContent = `Daily Puzzle · Win in ${state.daily.targetMoves}`;
+    } else if (rival) {
+      dom.matchMetaText.textContent = `Stage ${rival.id} · ${rival.name}`;
     } else if (state.mode === 'cpu') {
-      dom.matchMetaText.textContent = `${variantObj.name} · ${DIFFICULTIES[state.difficulty].label}`;
+      const ruleTag = state.powerMode ? 'Power' : variantObj.name;
+      dom.matchMetaText.textContent = `${ruleTag} · ${DIFFICULTIES[state.difficulty].label}`;
     } else if (state.mode === 'local') {
-      dom.matchMetaText.textContent = `${variantObj.name} · Pass & Play`;
+      const ruleTag = state.powerMode ? 'Power Stack' : variantObj.name;
+      dom.matchMetaText.textContent = `${ruleTag} · 2 Players`;
     } else {
       const code = state.online.roomCode || '-----';
       dom.matchMetaText.textContent = `${variantObj.name} · Room ${code}`;
@@ -2243,20 +3090,30 @@
       !state.isAiThinking &&
       state.mode !== 'online' &&
       state.history.length > 0 &&
-      !((state.mode === 'cpu' || state.mode === 'daily') && state.history.length === 1 && state.history[0].player === 2);
+      !(isVsBotMode() && state.history.length === 1 && state.history[0].player === 2);
 
     dom.btnUndo.disabled = !canUndo;
     dom.btnHint.disabled = !canHumanActNow();
+    updatePowerTrayUi();
   }
 
   function refreshTurnCopy() {
     if (state.status !== 'playing') return;
+    const rival = currentTourStageObj();
     if (state.mode === 'daily') {
       if (state.currentPlayer === 1) {
         const m = state.daily.movesLeft;
         updateTurnBanner(`Win in ${m} ${m === 1 ? 'move' : 'moves'} — your turn`, 'is-p1');
       } else {
         updateTurnBanner('Checking defense…', 'is-p2');
+      }
+      return;
+    }
+    if (rival) {
+      if (state.currentPlayer === 1) {
+        updateTurnBanner('Your turn', 'is-p1');
+      } else {
+        updateTurnBanner(`${rival.name} is thinking…`, 'is-p2');
       }
       return;
     }
@@ -2278,6 +3135,177 @@
     }
   }
 
+  /* ==================== POWER STACK TRAY, RIVAL TOUR & ONBOARDING ==================== */
+  function resetPowersForRound() {
+    state.activePower = null;
+    state.maxBombClearedThisRound = 0;
+    const count = state.powerMode && state.mode !== 'daily' && state.mode !== 'online' ? 1 : 0;
+    state.powers = {
+      1: { bomb: count, wild: count, pop: count },
+      2: { bomb: count, wild: count, pop: count }
+    };
+  }
+
+  function updatePowerTrayUi() {
+    if (!dom.powerTray) return;
+    const show = state.powerMode && state.mode !== 'daily' && state.mode !== 'online' && !state.replay.active;
+    dom.powerTray.hidden = !show;
+    if (!show) return;
+
+    const p = isVsBotMode() ? 1 : state.currentPlayer;
+    const bag = state.powers[p] || { bomb: 0, wild: 0, pop: 0 };
+    const canAct = canHumanActNow();
+
+    const hasAnyPopCol = state.board.length > 0 && Array.from({ length: state.cols }, (_, c) => c).some((c) => canPopOutColumn(state.board, c, p));
+
+    dom.powerCountBomb.textContent = String(bag.bomb);
+    dom.powerCountWild.textContent = String(bag.wild);
+    dom.powerCountPop.textContent = String(bag.pop);
+
+    dom.btnPowerBomb.disabled = !canAct || bag.bomb <= 0;
+    dom.btnPowerWild.disabled = !canAct || bag.wild <= 0;
+    dom.btnPowerPop.disabled = !canAct || bag.pop <= 0 || !hasAnyPopCol;
+
+    dom.btnPowerBomb.classList.toggle('is-armed', state.activePower === 'bomb');
+    dom.btnPowerWild.classList.toggle('is-armed', state.activePower === 'wild');
+    dom.btnPowerPop.classList.toggle('is-armed', state.activePower === 'pop');
+    dom.btnPowerBomb.setAttribute('aria-pressed', String(state.activePower === 'bomb'));
+    dom.btnPowerWild.setAttribute('aria-pressed', String(state.activePower === 'wild'));
+    dom.btnPowerPop.setAttribute('aria-pressed', String(state.activePower === 'pop'));
+
+    if (dom.powerHintBar) {
+      const hints = {
+        bomb: 'BOMB ARMED — Drop in any column to blast a 3×3 crater!',
+        wild: 'WILD ARMED — Counts for both players. Forge a winning line!',
+        pop: 'POP-OUT ARMED — Tap any glowing column to eject your bottom disc!'
+      };
+      if (state.activePower && hints[state.activePower]) {
+        dom.powerHintBar.textContent = hints[state.activePower];
+        dom.powerHintBar.hidden = false;
+      } else {
+        dom.powerHintBar.hidden = true;
+      }
+    }
+  }
+
+  function togglePowerArm(powerKey) {
+    if (!canHumanActNow() || !state.powerMode) return;
+    const p = isVsBotMode() ? 1 : state.currentPlayer;
+    const bag = state.powers[p];
+    if (!bag || bag[powerKey] <= 0) return;
+    if (powerKey === 'pop') {
+      const hasCol = Array.from({ length: state.cols }, (_, c) => c).some((c) => canPopOutColumn(state.board, c, p));
+      if (!hasCol) {
+        showToast('Place a disc on the bottom row first to use Pop-Out!');
+        return;
+      }
+    }
+    state.activePower = state.activePower === powerKey ? null : powerKey;
+    audio.playTap();
+    updatePreviewDiscAppearance();
+    setHoveredColumn(state.hoveredCol, false, 'none');
+    updatePowerTrayUi();
+  }
+
+  function totalTourStars() {
+    const stars = persisted.tour?.stars || {};
+    return TOUR_STAGES.reduce((sum, s) => sum + Math.min(3, Number(stars[s.id] || 0)), 0);
+  }
+
+  function renderTitleTourCard() {
+    if (!dom.titleTourSub || !dom.titleTourStars) return;
+    const unlocked = Math.max(1, Math.min(TOUR_STAGES.length, Number(persisted.tour?.unlockedStage || 1)));
+    const stageObj = TOUR_STAGES.find((s) => s.id === unlocked) || TOUR_STAGES[0];
+    const stars = totalTourStars();
+    dom.titleTourStars.textContent = `${stars} / ${TOUR_STAGES.length * 3} ★`;
+    dom.titleTourSub.textContent = `Stage ${stageObj.id} · ${stageObj.name} (${stageObj.twist})`;
+  }
+
+  function renderTourSheet() {
+    if (!dom.tourStageList || !dom.tourSheetProgress) return;
+    const unlocked = Math.max(1, Math.min(TOUR_STAGES.length, Number(persisted.tour?.unlockedStage || 1)));
+    const starMap = persisted.tour?.stars || {};
+    const total = totalTourStars();
+    dom.tourSheetProgress.textContent = `${total} / ${TOUR_STAGES.length * 3} Stars · Stage ${unlocked} of ${TOUR_STAGES.length}`;
+
+    dom.tourStageList.innerHTML = TOUR_STAGES.map((stage) => {
+      const isLocked = stage.id > unlocked;
+      const earned = Math.min(3, Number(starMap[stage.id] || 0));
+      const isCurrent = stage.id === unlocked;
+      const starsHtml = [1, 2, 3]
+        .map((n) => `<span class="tour-star ${n <= earned ? 'is-earned' : ''}">★</span>`)
+        .join('');
+      return `
+        <button type="button" class="tour-stage-card ${isLocked ? 'is-locked' : ''} ${isCurrent ? 'is-current' : ''}" data-tour-stage="${stage.id}" ${isLocked ? 'disabled' : ''}>
+          <div class="tour-stage-avatar" aria-hidden="true">${stage.avatarSvg}</div>
+          <div class="tour-stage-info">
+            <div class="tour-stage-top">
+              <strong class="tour-stage-name">Stage ${stage.id} · ${stage.name}</strong>
+              <span class="tour-stage-twist">${stage.twist}</span>
+            </div>
+            <span class="tour-stage-title">${stage.title} · ${DIFFICULTIES[stage.difficulty].short} AI</span>
+          </div>
+          <div class="tour-stage-right">
+            <div class="tour-stage-stars" aria-label="${earned} of 3 stars">${isLocked ? '🔒' : starsHtml}</div>
+            ${isLocked ? '' : `<span class="tour-stage-play">${earned > 0 ? 'Replay' : 'Play'}</span>`}
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function startTourStage(stageId, { resetScores = true } = {}) {
+    const stage = TOUR_STAGES.find((s) => s.id === Number(stageId)) || TOUR_STAGES[0];
+    closeSheet();
+    clearPendingTimers();
+    exitReplayModeSilent();
+
+    state.returnTab = state.activeTab || 'play';
+    state.mode = 'tour';
+    state.tourStage = stage.id;
+    state.difficulty = stage.difficulty;
+    state.variant = stage.variant;
+    state.powerMode = Boolean(stage.powerMode);
+
+    // Apply rival's signature table theme (temporary visual flair — also updates theme attribute)
+    if (THEMES.includes(stage.theme)) {
+      persisted.settings.theme = stage.theme;
+      applySettings();
+    }
+
+    const v = VARIANTS[stage.variant] || VARIANTS.classic;
+    state.rows = v.rows;
+    state.cols = v.cols;
+    state.connect = v.connect;
+
+    if (resetScores) {
+      state.scores = { 1: 0, 2: 0 };
+      state.round = 1;
+      state.startingPlayer = 1;
+      state.tugStep = 0;
+    }
+
+    initRound();
+    switchScreen('game');
+    showRivalBanter(stage.banter.start);
+  }
+
+  function showGameplayOnboardIfNeeded() {
+    if (!dom.gameplayOnboard) return;
+    const shouldShow = !persisted.onboardSeen && state.screen === 'game' && state.status === 'playing' && state.history.length === 0 && !state.replay.active;
+    dom.gameplayOnboard.hidden = !shouldShow;
+  }
+
+  function dismissGameplayOnboard() {
+    if (!persisted.onboardSeen) {
+      persisted.onboardSeen = true;
+      savePersisted();
+    }
+    if (dom.gameplayOnboard) {
+      dom.gameplayOnboard.hidden = true;
+    }
+  }
+
   /* ==================== PART B #2 & #3: QUICK START & RESUME GAME ==================== */
   function saveActiveGameSnapshot() {
     if (state.mode === 'online' || state.mode === 'daily' || state.status !== 'playing') {
@@ -2288,11 +3316,26 @@
       mode: state.mode,
       difficulty: state.difficulty,
       variant: state.variant,
+      powerMode: state.powerMode,
+      tourStage: state.tourStage,
       rows: state.rows,
       cols: state.cols,
       connect: state.connect,
       board: cloneBoard(state.board),
-      history: state.history.map((m) => ({ ...m })),
+      initialBoard: state.initialBoard ? cloneBoard(state.initialBoard) : null,
+      powers: {
+        1: { ...state.powers[1] },
+        2: { ...state.powers[2] }
+      },
+      history: state.history.map((m) => ({
+        r: m.r,
+        c: m.c,
+        player: m.player,
+        power: m.power || null,
+        boardBefore: m.boardBefore ? cloneBoard(m.boardBefore) : null,
+        boardAfter: m.boardAfter ? cloneBoard(m.boardAfter) : null,
+        powersBefore: m.powersBefore ? { 1: { ...m.powersBefore[1] }, 2: { ...m.powersBefore[2] } } : null
+      })),
       currentPlayer: state.currentPlayer,
       startingPlayer: state.startingPlayer,
       scores: { ...state.scores },
@@ -2320,15 +3363,22 @@
     clearPendingTimers();
     exitReplayModeSilent();
 
-    state.mode = sg.mode === 'local' ? 'local' : 'cpu';
+    state.mode = sg.mode === 'local' ? 'local' : sg.mode === 'tour' ? 'tour' : 'cpu';
     state.difficulty = DIFFICULTIES[sg.difficulty] ? sg.difficulty : 'medium';
     state.variant = VARIANTS[sg.variant] ? sg.variant : 'classic';
+    state.powerMode = typeof sg.powerMode === 'boolean' ? sg.powerMode : false;
+    state.tourStage = state.mode === 'tour' ? Number(sg.tourStage || 1) : null;
 
     const v = VARIANTS[state.variant];
     state.rows = v.rows;
     state.cols = v.cols;
     state.connect = v.connect;
     state.board = cloneBoard(sg.board);
+    state.initialBoard = sg.initialBoard ? cloneBoard(sg.initialBoard) : null;
+    state.powers = sg.powers
+      ? { 1: { ...sg.powers[1] }, 2: { ...sg.powers[2] } }
+      : { 1: { bomb: 0, wild: 0, pop: 0 }, 2: { bomb: 0, wild: 0, pop: 0 } };
+    state.activePower = null;
     state.history = Array.isArray(sg.history) ? sg.history.map((m) => ({ ...m })) : [];
     state.currentPlayer = sg.currentPlayer === 2 ? 2 : 1;
     state.startingPlayer = sg.startingPlayer === 2 ? 2 : 1;
@@ -2374,9 +3424,11 @@
     setHoveredColumn(state.hoveredCol, false, 'none');
     updateDockButtons();
 
-    if (state.mode === 'cpu' && state.currentPlayer === 2) {
+    if (isVsBotMode() && state.currentPlayer === 2) {
       scheduleAiMove();
     }
+    updateThreatVisuals({ playSound: false });
+    syncGameplayState();
     showToast('Resumed your game!');
   }
 
@@ -2403,6 +3455,7 @@
       }
     }
 
+    renderTitleTourCard();
     renderDailyTile();
     renderMoreTab();
     updateDockBadges();
@@ -2450,7 +3503,10 @@
   }
 
   function switchTab(tabName, { updateHash = true, animate = true } = {}) {
-    const target = TABS.includes(tabName) ? tabName : 'play';
+    let target = TABS.includes(tabName) ? tabName : 'play';
+    if (platform.isCrazyGames && target === 'online') {
+      target = 'play';
+    }
     const prev = state.activeTab;
     state.activeTab = target;
 
@@ -2514,17 +3570,22 @@
       renderTitleShortcuts();
       dom.screenTitle.scrollTop = 0;
     } else if (name === 'game') {
+      updatePreviewDiscAppearance();
+      updateDockButtons();
+      showGameplayOnboardIfNeeded();
       requestAnimationFrame(() => {
         syncAppViewportHeight();
         previewAnim.snapToColumn(Math.floor(state.cols / 2));
       });
     }
+    syncGameplayState();
   }
 
   function startMatch({
     mode = state.mode,
     difficulty = state.difficulty,
     variant = state.variant,
+    powerMode = state.powerMode,
     resetScores = false,
     resetTug = false
   } = {}) {
@@ -2532,20 +3593,23 @@
     clearPendingTimers();
     exitReplayModeSilent();
 
-    state.mode = mode;
+    state.mode = mode === 'tour' ? 'cpu' : mode;
+    state.tourStage = null;
     state.difficulty = difficulty;
     state.variant = variant;
+    state.powerMode = mode === 'online' || mode === 'daily' ? false : Boolean(powerMode);
 
     const v = VARIANTS[variant] || VARIANTS.classic;
     state.rows = v.rows;
     state.cols = v.cols;
     state.connect = v.connect;
 
-    if (mode !== 'online' && mode !== 'daily') {
+    if (state.mode !== 'online' && state.mode !== 'daily') {
       persisted.lastConfig = {
         mode: state.mode,
         difficulty: state.difficulty,
-        variant: state.variant
+        variant: state.variant,
+        powerMode: state.powerMode
       };
       clearSavedGameSnapshot();
       savePersisted();
@@ -2569,12 +3633,23 @@
     exitReplayModeSilent();
 
     state.board = createEmptyBoard(state.rows, state.cols);
+    const rival = currentTourStageObj();
+    if (rival && Array.isArray(rival.blockers)) {
+      rival.blockers.forEach(([br, bc]) => {
+        if (br >= 0 && br < state.rows && bc >= 0 && bc < state.cols) {
+          state.board[br][bc] = CELL_BLOCKER;
+        }
+      });
+    }
+    state.initialBoard = cloneBoard(state.board);
     state.history = [];
     state.status = 'playing';
     state.winner = null;
     state.winCells = [];
     state.winLines = [];
     state.lastAwardedPoints = 0;
+    state.lastTourStarsEarned = 0;
+    resetPowersForRound();
 
     state.roundStartTime = null;
     state.elapsedOffsetMs = 0;
@@ -2591,20 +3666,24 @@
     dom.turnBannerWrap.classList.remove('is-hidden-for-sheet');
     dom.boardDiscsLayer.innerHTML = '';
     dom.boardWinLayer.innerHTML = '';
+    if (dom.boardFxLayer) dom.boardFxLayer.innerHTML = '';
     dom.confettiLayer.innerHTML = '';
 
     buildBoardFrontplateSvg();
     buildColumnHitboxes();
+    renderBoardFromMatrix(state.board);
     fitBoardToStage();
     updateScoreHud();
     refreshTurnCopy();
     updatePreviewDiscAppearance();
     setHoveredColumn(state.hoveredCol, false, 'none');
     updateDockButtons();
+    showGameplayOnboardIfNeeded();
 
-    if (state.mode === 'cpu' && state.currentPlayer === 2) {
+    if (isVsBotMode() && state.currentPlayer === 2) {
       scheduleAiMove();
     }
+    syncGameplayState();
   }
 
   function clearPendingTimers() {
@@ -2618,51 +3697,144 @@
     }
   }
 
-  async function executeMove(col, { fromRemote = false } = {}) {
+  async function executeMove(col, { fromRemote = false, powerOverride = undefined } = {}) {
     if (state.status !== 'playing' || state.isAnimatingDrop || state.replay.active) return false;
-    const row = getDropRow(state.board, col);
-    if (row === -1) {
-      showToast('That column is full — try another!');
-      return false;
+
+    const player = state.currentPlayer;
+    const chosenPower = powerOverride !== undefined ? powerOverride : state.activePower;
+    const isPop = chosenPower === 'pop';
+    const isBomb = chosenPower === 'bomb';
+    const isWild = chosenPower === 'wild';
+
+    if (isPop) {
+      if (!canPopOutColumn(state.board, col, player)) {
+        showToast('Pick a column with your disc on the bottom row!');
+        return false;
+      }
+    } else {
+      const checkRow = getDropRow(state.board, col);
+      if (checkRow === -1) {
+        showToast('That column is full — try another!');
+        return false;
+      }
     }
 
+    dismissGameplayOnboard();
     clearHint();
     clearKbdSelection();
     if (state.roundStartTime === null) {
       state.roundStartTime = Date.now();
     }
 
+    const boardBefore = cloneBoard(state.board);
+    const powersBefore = {
+      1: { ...state.powers[1] },
+      2: { ...state.powers[2] }
+    };
+
     state.isAnimatingDrop = true;
-    const player = state.currentPlayer;
-    state.board[row][col] = player;
-    state.history.push({ r: row, c: col, player });
-
-    if (state.mode === 'daily' && player === 1) {
-      state.daily.movesLeft = Math.max(0, state.daily.movesLeft - 1);
+    state.activePower = null;
+    if (chosenPower && state.powers[player] && state.powers[player][chosenPower] > 0) {
+      state.powers[player][chosenPower] -= 1;
     }
 
-    if (state.mode === 'online' && !fromRemote && state.online.conn && state.online.conn.open) {
-      state.online.conn.send({ type: 'move', col });
-    }
+    let landingRow = isPop ? state.rows - 1 : getDropRow(state.board, col);
+    let chainReaction = false;
 
     updatePreviewDiscAppearance();
     updateDockButtons();
 
-    const discEl = createDiscElement(row, col, player);
-    dom.boardDiscsLayer.appendChild(discEl);
-    await animateDiscDrop(discEl, row);
+    if (isPop) {
+      const bottomDisc = dom.boardDiscsLayer.querySelector(`.disc[data-row="${state.rows - 1}"][data-col="${col}"]`);
+      audio.playPop();
+      triggerHaptic(18);
+      if (bottomDisc && !isReducedMotion()) {
+        await bottomDisc.animate(
+          [
+            { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+            { transform: 'translate3d(0, 120%, 0) scale(0.75)', opacity: 0 }
+          ],
+          { duration: 220, easing: 'ease-in' }
+        ).finished.catch(() => {});
+      }
+      state.board = simulatePopOutMove(state.board, col);
+      renderBoardFromMatrix(state.board);
+      spawnImpactRing(state.rows - 1, col, `p${player}`);
+      spawnFloatingCallout(state.rows - 1, col, 'POP-OUT!', 'teal');
+      chainReaction = true;
+    } else if (isBomb) {
+      const bombDisc = createDiscElement(landingRow, col, player);
+      bombDisc.classList.add('disc-bomb');
+      dom.boardDiscsLayer.appendChild(bombDisc);
+      await animateDiscDrop(bombDisc, landingRow);
+      bombDisc.remove();
+
+      const { board: afterBomb, cleared } = simulateBombMove(state.board, landingRow, col);
+      state.board = afterBomb;
+      if (player === 1 && cleared > state.maxBombClearedThisRound) {
+        state.maxBombClearedThisRound = cleared;
+      }
+      audio.playBomb();
+      triggerHaptic([35, 30, 45]);
+      spawnBombExplosion(landingRow, col);
+      renderBoardFromMatrix(state.board);
+      spawnFloatingCallout(landingRow, col, cleared >= 3 ? `MEGA BLAST! -${cleared}` : 'BOMB BLAST!', 'bomb');
+      const rival = currentTourStageObj();
+      if (rival && player === 1) showRivalBanter(rival.banter.bomb);
+      chainReaction = true;
+    } else {
+      const placedVal = isWild ? CELL_WILD : player;
+      state.board[landingRow][col] = placedVal;
+
+      if (state.mode === 'daily' && player === 1) {
+        state.daily.movesLeft = Math.max(0, state.daily.movesLeft - 1);
+      }
+      if (state.mode === 'online' && !fromRemote && state.online.conn && state.online.conn.open) {
+        state.online.conn.send({ type: 'move', col });
+      }
+
+      const discEl = createDiscElement(landingRow, col, placedVal);
+      dom.boardDiscsLayer.appendChild(discEl);
+      await animateDiscDrop(discEl, landingRow);
+      spawnImpactRing(landingRow, col, isWild ? 'wild' : `p${player}`);
+      if (isWild) {
+        audio.playWild();
+        spawnFloatingCallout(landingRow, col, 'WILD DISC!', 'wild');
+      }
+    }
+
+    state.history.push({
+      r: landingRow,
+      c: col,
+      player,
+      power: chosenPower || null,
+      boardBefore,
+      boardAfter: cloneBoard(state.board),
+      powersBefore
+    });
 
     state.isAnimatingDrop = false;
 
-    const colBtn = dom.boardColumnsLayer.querySelector(`.col-hitbox[data-col="${col}"]`);
-    if (colBtn && getDropRow(state.board, col) === -1) {
-      colBtn.classList.add('is-full');
-    }
+    dom.boardColumnsLayer.querySelectorAll('.col-hitbox').forEach((btn, idx) => {
+      btn.classList.toggle('is-full', getDropRow(state.board, idx) === -1);
+      btn.classList.remove('is-pop-target');
+    });
 
-    // Check Win
-    const winResult = findWinningResult(state.board, player, state.connect);
-    if (winResult) {
-      handleRoundWin(player, winResult);
+    // Check Win (if Bomb/Wild/Pop-Out connects both simultaneously, active mover wins tie!)
+    const other = player === 1 ? 2 : 1;
+    const winSelf = findWinningResult(state.board, player, state.connect);
+    const winOther = winSelf ? null : findWinningResult(state.board, other, state.connect);
+    if (winSelf || winOther) {
+      const winPlayer = winSelf ? player : other;
+      const winRes = winSelf || winOther;
+      if (chainReaction) {
+        spawnFloatingCallout(Math.max(1, landingRow - 1), col, 'CHAIN WIN!', 'gold');
+      } else if (winRes.winLines.length >= 2) {
+        spawnFloatingCallout(landingRow, col, `DOUBLE LINE! +${winRes.winCells.length}`, 'gold');
+      } else {
+        spawnFloatingCallout(landingRow, col, `+${winRes.winCells.length} PTS!`, 'gold');
+      }
+      handleRoundWin(winPlayer, winRes);
       return true;
     }
 
@@ -2673,7 +3845,7 @@
     }
 
     // Track CPU 3-in-a-row threat with an open slot for Comeback achievement (#31)
-    if (state.mode === 'cpu' && player === 2 && !state.cpuHadThreatThisRound) {
+    if ((state.mode === 'cpu' || state.mode === 'tour') && player === 2 && !state.cpuHadThreatThisRound) {
       if (hasThreeInRowWithOpenSlot(state.board, 2)) {
         state.cpuHadThreatThisRound = true;
       }
@@ -2686,14 +3858,23 @@
     }
 
     // Next Turn
-    state.currentPlayer = player === 1 ? 2 : 1;
+    state.currentPlayer = other;
     saveActiveGameSnapshot();
     updateScoreHud();
     refreshTurnCopy();
     updatePreviewDiscAppearance();
     updateDockButtons();
+    updateThreatVisuals({ playSound: true });
 
-    if ((state.mode === 'cpu' || state.mode === 'daily') && state.currentPlayer === 2) {
+    const rival = currentTourStageObj();
+    if (rival && player === 1) {
+      const th = findImmediateThreats(state.board, state.connect);
+      if (th[1].length > 0 && Math.random() < 0.7) {
+        showRivalBanter(rival.banter.threat);
+      }
+    }
+
+    if (isVsBotMode() && state.currentPlayer === 2) {
       scheduleAiMove();
     }
     return true;
@@ -2705,31 +3886,38 @@
   }
 
   function scheduleAiMove() {
-    if (state.status !== 'playing' || (state.mode !== 'cpu' && state.mode !== 'daily') || state.currentPlayer !== 2) return;
+    if (state.status !== 'playing' || !isVsBotMode() || state.currentPlayer !== 2) return;
     state.isAiThinking = true;
     updatePreviewDiscAppearance();
     updateDockButtons();
 
-    const thinkDelay = isReducedMotion() ? 180 : 320;
+    const thinkDelay = isReducedMotion() ? 180 : 340;
     state.aiTimer = setTimeout(() => {
       state.aiTimer = null;
       if (state.status !== 'playing' || state.currentPlayer !== 2) {
         state.isAiThinking = false;
         return;
       }
-      const chosenCol =
-        state.mode === 'daily'
-          ? findPerfectDefenseMove(cloneBoard(state.board), Math.max(1, state.daily.movesLeft))
-          : computeBestMove(state.board, 2, state.connect, state.difficulty);
+      let chosenCol = -1;
+      let chosenPower = null;
+      if (state.mode === 'daily') {
+        chosenCol = findPerfectDefenseMove(cloneBoard(state.board), Math.max(1, state.daily.movesLeft));
+      } else if (state.powerMode) {
+        const res = computeBestPowerMove(state.board, 2, state.connect, state.difficulty, state.powers[2]);
+        chosenCol = res.col;
+        chosenPower = res.power;
+      } else {
+        chosenCol = computeBestMove(state.board, 2, state.connect, state.difficulty);
+      }
       state.isAiThinking = false;
       if (chosenCol !== -1) {
-        executeMove(chosenCol);
+        executeMove(chosenCol, { powerOverride: chosenPower });
       }
     }, thinkDelay);
   }
 
   function isHumanVictory(winner) {
-    if (state.mode === 'cpu' || state.mode === 'daily') return winner === 1;
+    if (isVsBotMode()) return winner === 1;
     if (state.mode === 'online') return winner === state.online.localPlayer;
     return true;
   }
@@ -2738,6 +3926,7 @@
     state.status = 'won';
     state.winner = 2;
     state.daily.failed = true;
+    syncGameplayState();
     state.lastRoundTimeMs = state.elapsedOffsetMs + (state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0);
 
     updateScoreHud();
@@ -2756,6 +3945,7 @@
   function handleRoundWin(winner, winResult) {
     state.status = 'won';
     state.winner = winner;
+    syncGameplayState();
     state.winCells = winResult.winCells;
     state.winLines = winResult.winLines;
     state.lastRoundTimeMs = state.elapsedOffsetMs + (state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0);
@@ -2774,17 +3964,45 @@
     const reachedFullGauge = Math.abs(state.tugStep) === 5 && Math.abs(prevStep) < 5;
 
     const playerWon = isHumanVictory(winner);
+    const rival = currentTourStageObj();
+
+    // Award Tour stars (1-3) & unlock next rival
+    state.lastTourStarsEarned = 0;
+    if (rival && playerWon) {
+      const ownMoves = state.history.filter((m) => m.player === 1).length;
+      let earnedStars = 1;
+      if (!state.usedUndoThisRound && !state.usedHintThisRound) earnedStars = 2;
+      if (earnedStars === 2 && ownMoves <= 10) earnedStars = 3;
+      state.lastTourStarsEarned = earnedStars;
+
+      const prevStars = Number(persisted.tour.stars[rival.id] || 0);
+      if (earnedStars > prevStars) persisted.tour.stars[rival.id] = earnedStars;
+      if (rival.id >= persisted.tour.unlockedStage && rival.id < TOUR_STAGES.length) {
+        persisted.tour.unlockedStage = rival.id + 1;
+      }
+      savePersisted();
+      renderTitleTourCard();
+    }
+
+    if (playerWon) {
+      platform.happytime();
+    }
+    if (rival) {
+      showRivalBanter(playerWon ? rival.banter.win : rival.banter.loss);
+    }
 
     updateScoreHud();
     updatePreviewDiscAppearance();
     clearAllColumnHover();
     clearKbdSelection();
     updateDockButtons();
+    updateThreatVisuals({ playSound: false });
 
-    // Part A #8: Concise turn pill copy (hides when Result sheet opens — zero duplication!)
     const shortPill =
       state.mode === 'daily'
         ? (winner === 1 ? 'Puzzle solved' : 'Try again')
+        : rival
+        ? (winner === 1 ? `${rival.name} defeated!` : `${rival.name} wins`)
         : state.mode === 'cpu'
         ? (winner === 1 ? 'You win' : 'Computer wins')
         : state.mode === 'online'
@@ -2826,6 +4044,7 @@
   function handleRoundDraw() {
     state.status = 'draw';
     state.winner = null;
+    syncGameplayState();
     state.lastAwardedPoints = 2;
     state.lastRoundTimeMs = state.elapsedOffsetMs + (state.roundStartTime ? Math.max(500, Date.now() - state.roundStartTime) : 0);
     state.scores[1] += 2;
@@ -2908,6 +4127,27 @@
     dom.resultBanner.classList.remove('is-win', 'is-lose', 'is-draw');
     dom.resultInlineToast.hidden = true;
 
+    const rival = currentTourStageObj();
+    const hasNextRival = Boolean(rival && outcome === 'win' && rival.id < TOUR_STAGES.length);
+    if (dom.btnResultNextRival) {
+      dom.btnResultNextRival.hidden = !hasNextRival;
+      if (hasNextRival) {
+        const nextStage = TOUR_STAGES.find((s) => s.id === rival.id + 1);
+        dom.btnResultNextRival.textContent = nextStage ? `Next Rival: ${nextStage.name} →` : 'Next Rival →';
+      }
+    }
+    if (dom.resultTourStars) {
+      if (rival && outcome === 'win') {
+        const earned = state.lastTourStarsEarned || 1;
+        dom.resultTourStars.innerHTML = [1, 2, 3]
+          .map((n) => `<span class="result-star ${n <= earned ? 'is-earned' : ''}">★</span>`)
+          .join('');
+        dom.resultTourStars.hidden = false;
+      } else {
+        dom.resultTourStars.hidden = true;
+      }
+    }
+
     if (state.mode === 'daily') {
       if (outcome === 'win') {
         dom.resultBanner.classList.add('is-win');
@@ -2921,6 +4161,23 @@
           : 'The defense broke through. Retry the daily board!';
       }
       dom.btnResultRematch.textContent = outcome === 'win' ? 'Replay puzzle' : 'Retry puzzle';
+    } else if (rival) {
+      if (outcome === 'win') {
+        dom.resultBanner.classList.add('is-win');
+        dom.resultBannerTitle.textContent = rival.id === TOUR_STAGES.length ? 'TOUR CHAMPION!' : `STAGE ${rival.id} CLEAR!`;
+        dom.resultQuote.textContent = `${rival.name}: “${rival.banter.win}”`;
+        dom.btnResultRematch.textContent = hasNextRival ? `Rematch ${rival.name}` : 'Play again';
+      } else if (outcome === 'draw') {
+        dom.resultBanner.classList.add('is-draw');
+        dom.resultBannerTitle.textContent = "IT'S A DRAW";
+        dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.draw);
+        dom.btnResultRematch.textContent = `Rematch ${rival.name}`;
+      } else {
+        dom.resultBanner.classList.add('is-lose');
+        dom.resultBannerTitle.textContent = `${rival.name.toUpperCase()} WINS`;
+        dom.resultQuote.textContent = `${rival.name}: “${rival.banter.loss}”`;
+        dom.btnResultRematch.textContent = `Try Stage ${rival.id} again`;
+      }
     } else if (outcome === 'draw') {
       dom.resultBanner.classList.add('is-draw');
       dom.resultBannerTitle.textContent = "IT'S A DRAW";
@@ -2942,6 +4199,8 @@
       dom.resultQuote.textContent = pickRandom(OUTCOME_QUOTES.loss);
       dom.btnResultRematch.textContent = state.mode === 'online' ? 'Ask for rematch' : 'Play again';
     }
+
+    dom.btnResultRematch.classList.toggle('is-secondary-cta', hasNextRival);
 
     dom.resultBannerTitle.style.animation = 'none';
     void dom.resultBannerTitle.offsetWidth;
@@ -2967,8 +4226,16 @@
     openSheet('sheet-result');
   }
 
-  function startNextRound({ fromRemote = false } = {}) {
+  async function startNextRound({ fromRemote = false } = {}) {
     closeSheet();
+
+    // Natural break midgame ad on CrazyGames (never mid-move, never blocks on error)
+    if ((platform.isCrazyGames || platform.useLocalSdk) && !fromRemote && state.mode !== 'online') {
+      await platform.requestMidgameAd({
+        onAdStarted: () => audio.setAdMuted(true),
+        onAdFinished: () => audio.setAdMuted(false)
+      });
+    }
 
     if (state.mode === 'daily' && state.daily.initialBoard) {
       initRoundFromPresetBoard(state.daily.initialBoard);
@@ -3015,6 +4282,7 @@
     if (!state.history.length) return;
     closeSheet();
     state.replay.active = true;
+    syncGameplayState();
     state.replay.step = 0;
     state.replay.missedMap = {};
     state.replay.reviewed = false;
@@ -3049,17 +4317,18 @@
     dom.boardWinLayer.innerHTML = '';
     clearHint();
 
+    if (stepCount > 0 && state.history[stepCount - 1] && state.history[stepCount - 1].boardAfter) {
+      renderBoardFromMatrix(state.history[stepCount - 1].boardAfter);
+      return;
+    }
+
     const base = state.mode === 'daily' && state.daily.initialBoard
       ? cloneBoard(state.daily.initialBoard)
+      : state.initialBoard
+      ? cloneBoard(state.initialBoard)
       : createEmptyBoard(state.rows, state.cols);
 
-    for (let r = 0; r < state.rows; r++) {
-      for (let c = 0; c < state.cols; c++) {
-        if (base[r][c] !== 0) {
-          dom.boardDiscsLayer.appendChild(createDiscElement(r, c, base[r][c]));
-        }
-      }
-    }
+    renderBoardFromMatrix(base);
 
     for (let i = 0; i < stepCount && i < state.history.length; i++) {
       const m = state.history[i];
@@ -3269,9 +4538,11 @@
 
     ctx.fillStyle = '#cfc5ba';
     ctx.font = '500 24px "Plus Jakarta Sans", system-ui, sans-serif';
-    const urlText = (window.location.origin && window.location.origin !== 'null')
-      ? window.location.origin
-      : 'stack-four.vercel.app';
+    const urlText = platform.isCrazyGames
+      ? 'Stack Four'
+      : (window.location.origin && window.location.origin !== 'null')
+        ? window.location.origin
+        : 'stack-four.vercel.app';
     ctx.fillText(urlText, W / 2, detailY + 52);
 
     return canvas;
@@ -3359,26 +4630,42 @@
     if (state.status !== 'playing' || state.isAnimatingDrop || state.isAiThinking || state.replay.active) return;
     if (state.history.length === 0) return;
 
-    const isVsBot = state.mode === 'cpu' || state.mode === 'daily';
+    const isVsBot = isVsBotMode();
     const pops = isVsBot && state.currentPlayer === 1 && state.history.length >= 2 ? 2 : 1;
     if (isVsBot && state.history.length === 1 && state.history[0].player === 2) return;
 
     clearHint();
+    state.activePower = null;
     state.usedUndoThisRound = true;
 
+    let restoredViaSnapshot = false;
     for (let i = 0; i < pops; i++) {
       const last = state.history.pop();
       if (!last) break;
-      state.board[last.r][last.c] = 0;
-      const disc = dom.boardDiscsLayer.querySelector(
-        `.disc[data-row="${last.r}"][data-col="${last.c}"]`
-      );
-      if (disc) disc.remove();
+      if (last.boardBefore) {
+        state.board = cloneBoard(last.boardBefore);
+        restoredViaSnapshot = true;
+      } else {
+        state.board[last.r][last.c] = 0;
+      }
+      if (last.powersBefore) {
+        state.powers = {
+          1: { ...last.powersBefore[1] },
+          2: { ...last.powersBefore[2] }
+        };
+      }
       if (state.mode === 'daily' && last.player === 1) {
         state.daily.movesLeft = Math.min(state.daily.targetMoves, state.daily.movesLeft + 1);
       }
       state.currentPlayer = last.player;
     }
+
+    renderBoardFromMatrix(state.board);
+    dom.boardColumnsLayer.querySelectorAll('.col-hitbox').forEach((btn, idx) => {
+      btn.classList.toggle('is-full', getDropRow(state.board, idx) === -1);
+      btn.classList.remove('is-pop-target');
+    });
+    updateThreatVisuals({ playSound: false });
 
     audio.playUndo();
     saveActiveGameSnapshot();
@@ -3527,8 +4814,12 @@
     if (agg.bestRun.hard >= 5) unlockAchievement('streak_hard_5', newlyUnlocked);
     if (agg.bestRun.hard >= 10) unlockAchievement('streak_hard_10', newlyUnlocked);
 
+    if (state.maxBombClearedThisRound >= 3) unlockAchievement('power_blast', newlyUnlocked);
+    if (agg.tourCleared >= 4) unlockAchievement('tour_halfway', newlyUnlocked);
+    if (agg.tourCleared >= TOUR_STAGES.length) unlockAchievement('tour_champion', newlyUnlocked);
+
     if (outcome === 'win') {
-      if (state.mode === 'cpu') {
+      if (state.mode === 'cpu' || state.mode === 'tour') {
         unlockAchievement('first_blood', newlyUnlocked);
         if (state.difficulty === 'hard' || state.difficulty === 'expert') {
           unlockAchievement('brain_trust', newlyUnlocked);
@@ -3695,12 +4986,14 @@
     state.tutorialStep = 0;
     renderTutorialStep();
     dom.tutorialOverlay.hidden = false;
+    syncGameplayState();
   }
 
   function closeTutorial() {
     dom.tutorialOverlay.hidden = true;
     persisted.tutorialSeen = true;
     savePersisted();
+    syncGameplayState();
   }
 
   /* ==================== ONLINE MULTIPLAYER (5-BOX INPUT, RECENT ROOMS & PEERJS) ==================== */
@@ -3867,6 +5160,7 @@
   }
 
   function hostOnlineTable(preferredCode = null) {
+    if (platform.isCrazyGames) return;
     if (typeof window.Peer === 'undefined') {
       setOnlineError('Online service unavailable', 'PeerJS could not load. Check your internet connection and try again.');
       return;
@@ -3916,6 +5210,7 @@
   }
 
   function joinOnlineTable(rawCode) {
+    if (platform.isCrazyGames) return;
     const code = (rawCode || syncHiddenJoinCode() || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 5) {
       showToast('Enter a 5-character table code.');
@@ -3973,6 +5268,15 @@
     });
     dom.titleDifficultyGroup.hidden = titleMode !== 'cpu';
 
+    if (dom.titleRulesetGroup) {
+      const ruleVal = state.powerMode ? 'power' : 'classic';
+      dom.titleRulesetGroup.querySelectorAll('[data-ruleset]').forEach((btn) => {
+        const sel = btn.dataset.ruleset === ruleVal;
+        btn.classList.toggle('is-selected', sel);
+        btn.setAttribute('aria-checked', String(sel));
+      });
+    }
+
     dom.titleDifficultyPills.querySelectorAll('[data-difficulty]').forEach((btn) => {
       const sel = btn.dataset.difficulty === state.difficulty;
       btn.classList.toggle('is-selected', sel);
@@ -3986,12 +5290,14 @@
     });
 
     dom.btnStartPlay.querySelector('span').textContent = 'Play Now';
+    renderTitleTourCard();
   }
 
   function syncNewGameSheetDraft() {
-    sheetDraft.mode = state.mode === 'daily' ? 'cpu' : state.mode;
+    sheetDraft.mode = state.mode === 'daily' || state.mode === 'tour' ? 'cpu' : state.mode;
     sheetDraft.difficulty = state.difficulty;
     sheetDraft.variant = state.variant;
+    sheetDraft.powerMode = state.powerMode;
     renderNewGameSheetDraft();
   }
 
@@ -4002,6 +5308,17 @@
       btn.setAttribute('aria-checked', String(sel));
     });
     dom.sheetDifficultyGroup.hidden = sheetDraft.mode !== 'cpu';
+    if (dom.sheetRulesetGroup) {
+      dom.sheetRulesetGroup.hidden = sheetDraft.mode === 'online';
+    }
+    if (dom.sheetRulesetPills) {
+      const ruleVal = sheetDraft.powerMode ? 'power' : 'classic';
+      dom.sheetRulesetPills.querySelectorAll('[data-ruleset]').forEach((btn) => {
+        const sel = btn.dataset.ruleset === ruleVal;
+        btn.classList.toggle('is-selected', sel);
+        btn.setAttribute('aria-checked', String(sel));
+      });
+    }
 
     dom.sheetDifficultyPills.querySelectorAll('[data-difficulty]').forEach((btn) => {
       const sel = btn.dataset.difficulty === sheetDraft.difficulty;
@@ -4151,6 +5468,7 @@
         mode: lc.mode,
         difficulty: lc.difficulty || 'medium',
         variant: lc.variant || 'classic',
+        powerMode: typeof lc.powerMode === 'boolean' ? lc.powerMode : true,
         resetScores: true,
         resetTug: true
       });
@@ -4160,6 +5478,92 @@
       audio.playTap();
       startDailyPuzzle();
     });
+
+    if (dom.btnTitleDaily) {
+      dom.btnTitleDaily.addEventListener('click', () => {
+        audio.playTap();
+        startDailyPuzzle();
+      });
+    }
+
+    if (dom.sidebarDaily) {
+      dom.sidebarDaily.addEventListener('click', () => {
+        audio.playTap();
+        closeSheet();
+        startDailyPuzzle();
+      });
+    }
+
+    if (dom.menuDailyPuzzle) {
+      dom.menuDailyPuzzle.addEventListener('click', () => {
+        audio.playTap();
+        closeSheet();
+        startDailyPuzzle();
+      });
+    }
+
+    if (dom.btnTitleTourPlay) {
+      dom.btnTitleTourPlay.addEventListener('click', () => {
+        audio.playTap();
+        startTourStage(persisted.tour?.unlockedStage || 1);
+      });
+    }
+
+    if (dom.tourStageList) {
+      dom.tourStageList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-tour-stage]');
+        if (!card || card.disabled) return;
+        audio.playTap();
+        startTourStage(Number(card.dataset.tourStage));
+      });
+    }
+
+    if (dom.titleRulesetGroup) {
+      dom.titleRulesetGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ruleset]');
+        if (!btn) return;
+        audio.playTap();
+        state.powerMode = btn.dataset.ruleset === 'power';
+        syncTitleSetupUi();
+      });
+    }
+
+    if (dom.sheetRulesetPills) {
+      dom.sheetRulesetPills.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ruleset]');
+        if (!btn) return;
+        audio.playTap();
+        sheetDraft.powerMode = btn.dataset.ruleset === 'power';
+        renderNewGameSheetDraft();
+      });
+    }
+
+    if (dom.btnPowerBomb) dom.btnPowerBomb.addEventListener('click', () => togglePowerArm('bomb'));
+    if (dom.btnPowerWild) dom.btnPowerWild.addEventListener('click', () => togglePowerArm('wild'));
+    if (dom.btnPowerPop) dom.btnPowerPop.addEventListener('click', () => togglePowerArm('pop'));
+
+    if (dom.btnOnboardSkip) {
+      dom.btnOnboardSkip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audio.playTap();
+        dismissGameplayOnboard();
+      });
+    }
+
+    if (dom.btnResultNextRival) {
+      dom.btnResultNextRival.addEventListener('click', async () => {
+        audio.playTap();
+        const nextId = Math.min(TOUR_STAGES.length, (state.tourStage || 1) + 1);
+        closeSheet();
+        if (platform.isCrazyGames || platform.useLocalSdk) {
+          await platform.requestMidgameAd({
+            onAdStarted: () => audio.setAdMuted(true),
+            onAdFinished: () => audio.setAdMuted(false)
+          });
+        }
+        startTourStage(nextId);
+      });
+    }
 
     dom.titleModeGroup.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-mode]');
@@ -4297,6 +5701,7 @@
     dom.sheetModeGroup.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-mode]');
       if (!btn) return;
+      if (platform.isCrazyGames && btn.dataset.mode === 'online') return;
       audio.playTap();
       sheetDraft.mode = btn.dataset.mode;
       renderNewGameSheetDraft();
@@ -4338,6 +5743,7 @@
           mode: sheetDraft.mode,
           difficulty: sheetDraft.difficulty,
           variant: sheetDraft.variant,
+          powerMode: sheetDraft.powerMode,
           resetScores: true,
           resetTug: true
         });
@@ -4435,6 +5841,8 @@
       persisted.statsByBucket = fresh.statsByBucket;
       persisted.highScores = [];
       persisted.achievements = fresh.achievements;
+      persisted.tour = fresh.tour;
+      persisted.onboardSeen = false;
       persisted.lastOutcome = null;
       persisted.lastConfig = null;
       persisted.daily = fresh.daily;
@@ -4445,6 +5853,7 @@
       renderStats();
       renderHighScores();
       renderAchievements();
+      renderTourSheet();
       renderSidebarStats();
       renderTitleShortcuts();
       renderRecentRooms();
@@ -4479,6 +5888,12 @@
       if (!input) return;
       const key = input.dataset.settingToggle;
       if (!(key in persisted.settings)) return;
+      if (key === 'sound' && audio.platformMuted) {
+        input.checked = false;
+        applySettings();
+        showToast('Muted by portal audio setting');
+        return;
+      }
       persisted.settings[key] = Boolean(input.checked);
       savePersisted();
       applySettings();
@@ -4618,19 +6033,21 @@
       renderOnlineSheet();
     });
 
-    // Keyboard controls: 1-9, Arrows, Enter/Space, U, H, N, Escape
+    // Keyboard controls: AZERTY-safe Digit1-9, Arrows, A/D, Space/Enter, Q/W/E powers, U, H, N
+    // Note: Never intercept Escape on CrazyGames (Quality Guidelines: Escape exits fullscreen).
     document.addEventListener('keydown', (e) => {
+      const allowEsc = !platform.isCrazyGames;
       if (!dom.tutorialOverlay.hidden) {
-        if (e.key === 'Escape') { e.preventDefault(); closeTutorial(); }
+        if (allowEsc && e.key === 'Escape') { e.preventDefault(); closeTutorial(); }
         return;
       }
 
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
-        if (e.key === 'Escape' && activeSheet) closeSheet();
+        if (allowEsc && e.key === 'Escape' && activeSheet) closeSheet();
         return;
       }
 
-      if (e.key === 'Escape' && activeSheet) {
+      if (allowEsc && e.key === 'Escape' && activeSheet) {
         e.preventDefault();
         closeSheet();
         return;
@@ -4641,13 +6058,17 @@
       if (state.replay.active) {
         if (e.key === 'ArrowLeft') { e.preventDefault(); stopReplayPlayback(); renderReplayStep(state.replay.step - 1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); stopReplayPlayback(); renderReplayStep(state.replay.step + 1); }
-        else if (e.key === 'Escape') { e.preventDefault(); exitReplayMode(); }
+        else if (allowEsc && e.key === 'Escape') { e.preventDefault(); exitReplayMode(); }
         return;
       }
 
+      const code = e.code || '';
       const key = e.key;
-      if (key >= '1' && key <= '9') {
-        const col = Number(key) - 1;
+
+      // AZERTY/QWERTZ/QWERTY-safe number column drop via physical e.code Digit1-Digit9 / Numpad1-Numpad9
+      const digitMatch = code.match(/^(?:Digit|Numpad)([1-9])$/);
+      if (digitMatch || (key >= '1' && key <= '9')) {
+        const col = Number(digitMatch ? digitMatch[1] : key) - 1;
         if (col < state.cols) {
           e.preventDefault();
           previewAnim.isPointerOver = false;
@@ -4657,14 +6078,14 @@
         return;
       }
 
-      if (key === 'ArrowLeft') {
+      if (key === 'ArrowLeft' || code === 'KeyA') {
         e.preventDefault();
         previewAnim.isPointerOver = false;
         setHoveredColumn((state.hoveredCol - 1 + state.cols) % state.cols, true, 'keyboard');
         return;
       }
 
-      if (key === 'ArrowRight') {
+      if (key === 'ArrowRight' || code === 'KeyD') {
         e.preventDefault();
         previewAnim.isPointerOver = false;
         setHoveredColumn((state.hoveredCol + 1) % state.cols, true, 'keyboard');
@@ -4677,6 +6098,22 @@
         }
         e.preventDefault();
         handleHumanColumnSelect(state.hoveredCol);
+        return;
+      }
+
+      if (code === 'KeyQ') {
+        e.preventDefault();
+        togglePowerArm('bomb');
+        return;
+      }
+      if (code === 'KeyW') {
+        e.preventDefault();
+        togglePowerArm('wild');
+        return;
+      }
+      if (code === 'KeyE') {
+        e.preventDefault();
+        togglePowerArm('pop');
         return;
       }
 
@@ -4789,6 +6226,11 @@
   }
 
   function registerPwa() {
+    if (platform.isCrazyGames) {
+      updatePwaInstallUi();
+      return;
+    }
+
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
       deferredInstallPrompt = event;
@@ -4846,7 +6288,7 @@
     try {
       const params = new URLSearchParams(window.location.search);
       const room = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-      if (room.length === 5) {
+      if (room.length === 5 && !platform.isCrazyGames) {
         state.pendingInviteCode = room;
         setJoinCodeBoxes(room);
         updateDockBadges();
@@ -4916,26 +6358,61 @@
     window.addEventListener('orientationchange', () => setTimeout(syncAppViewportHeight, 120), { passive: true });
     window.addEventListener('pageshow', syncAppViewportHeight, { passive: true });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) syncAppViewportHeight();
+      if (document.hidden) {
+        audio.stopMusic();
+      } else {
+        syncAppViewportHeight();
+        audio.syncMusic();
+      }
     });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncAppViewportHeight, { passive: true });
     }
 
+    // Unlock & resume Web Audio only after a user gesture (with iOS touchend/click resume fix)
+    const handleAudioGesture = () => audio.unlockFromGesture();
+    window.addEventListener('pointerdown', handleAudioGesture, { passive: true });
+    window.addEventListener('touchend', handleAudioGesture, { passive: true });
+    window.addEventListener('click', handleAudioGesture, { passive: true });
+    window.addEventListener('keydown', handleAudioGesture, { passive: true });
+
+    // Initialize platform wrapper (CrazyGames SDK v3 on CrazyGames build; safe no-op on main domain)
+    platform.loadingStart();
+    platform.onMuteChange((isMuted) => {
+      audio.setPlatformMuted(isMuted);
+      applySettings();
+    });
+    platform.init().then(() => {
+      const initialMute = platform.getMuteAudio();
+      if (typeof initialMute === 'boolean') {
+        audio.setPlatformMuted(initialMute);
+        applySettings();
+      }
+      platform.loadingStop();
+      syncGameplayState();
+    });
+
     const launchedDirect = handleLaunchUrlParams();
     if (!launchedDirect) {
-      let initialTab = parseTabFromHash();
-      if (!initialTab) {
-        try {
-          const savedSessionTab = sessionStorage.getItem(SESSION_TAB_KEY);
-          if (TABS.includes(savedSessionTab)) initialTab = savedSessionTab;
-        } catch {
-          // Ignore
+      if (platform.isCrazyGames) {
+        // CrazyGames requirement: land directly in gameplay with Tabletop Tour Stage 1 + Power Stack + visual onboarding cue
+        persisted.tutorialSeen = true;
+        switchTab('play', { updateHash: false, animate: false });
+        startTourStage(persisted.tour?.unlockedStage || 1);
+      } else {
+        let initialTab = parseTabFromHash();
+        if (!initialTab) {
+          try {
+            const savedSessionTab = sessionStorage.getItem(SESSION_TAB_KEY);
+            if (TABS.includes(savedSessionTab)) initialTab = savedSessionTab;
+          } catch {
+            // Ignore
+          }
         }
-      }
-      switchTab(initialTab || 'play', { updateHash: true, animate: false });
-      if (!persisted.tutorialSeen) {
-        openTutorial();
+        switchTab(initialTab || 'play', { updateHash: true, animate: false });
+        if (!persisted.tutorialSeen) {
+          openTutorial();
+        }
       }
     }
     updateDockVisibility();

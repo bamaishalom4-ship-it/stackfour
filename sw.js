@@ -1,11 +1,12 @@
 // Stack Four Offline-Capable Service Worker
-const CACHE_NAME = 'stackfour-pwa-v10';
+const CACHE_NAME = 'stackfour-pwa-v12';
 const FONT_CACHE_NAME = 'stackfour-fonts-v1';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './style.css',
+  './platform.js',
   './game.js',
   './manifest.json',
   './how-to-play.html',

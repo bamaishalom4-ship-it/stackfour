@@ -1,0 +1,10 @@
+{
+  "name": "stack-four",
+  "version": "2.4.0",
+  "private": true,
+  "description": "Stack Four — Tactile tabletop Connect Four arcade game",
+  "scripts": {
+    "build:crazygames": "node scripts/build-crazygames.mjs",
+    "zip:crazygames": "node scripts/build-crazygames.mjs --zip"
+  }
+}
