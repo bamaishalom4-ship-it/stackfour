@@ -5502,7 +5502,7 @@ html[data-reduced-motion="true"] .tray-btn {
   animation: retroBannerPop 380ms var(--ease-spring);
 }
 
-/* ==================== UNIFIED DARK TABLETOP MODALS (replaces mismatched cream retro look) ==================== */
+/* ==================== UNIFIED DARK TABLETOP MODALS (preserves original Passion One + Roboto Slab typography) ==================== */
 .bottom-sheet.retro-sheet {
   background: var(--surface-card-strong);
   color: var(--text-primary);
@@ -5516,7 +5516,6 @@ html[data-reduced-motion="true"] .tray-btn {
 .retro-scroll-body {
   background: var(--surface-card-strong);
   color: var(--text-primary);
-  font-family: var(--font-ui);
 }
 
 .retro-sheet button:focus-visible {
@@ -5532,13 +5531,6 @@ html[data-reduced-motion="true"] .tray-btn {
 .retro-banner.is-win  { background: linear-gradient(135deg, #218f54, #14633a); }
 .retro-banner.is-lose { background: linear-gradient(135deg, #c23544, #871c28); }
 .retro-banner.is-draw { background: linear-gradient(135deg, #4b5563, #2f3640); }
-
-.retro-banner-title,
-.retro-header-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
 
 .retro-header {
   background: var(--surface-elevated);
@@ -5560,23 +5552,22 @@ html[data-reduced-motion="true"] .tray-btn {
 }
 
 .retro-quote {
-  font-family: var(--font-ui);
   color: var(--text-primary);
-  font-weight: 600;
 }
 
 .retro-detail {
-  font-family: var(--font-ui);
   color: var(--accent-primary-hi);
-  font-weight: 700;
 }
 
 .retro-gold-btn {
-  font-family: var(--font-display);
   background: linear-gradient(180deg, var(--accent-primary-hi), var(--accent-primary));
   color: var(--accent-primary-ink);
   border: none;
   box-shadow: 0 6px 0 var(--accent-primary-lo), 0 12px 24px rgba(0, 0, 0, 0.42);
+  font-size: clamp(22px, 6.2vw, 28px);
+  line-height: 1.1;
+  white-space: nowrap;
+  padding: 0 18px;
 }
 
 .retro-gold-btn.is-secondary-cta {
@@ -5584,12 +5575,11 @@ html[data-reduced-motion="true"] .tray-btn {
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-  font-size: 18px;
+  font-size: 20px;
   min-height: 44px;
 }
 
 .retro-sub-btn {
-  font-family: var(--font-ui);
   background: var(--surface-elevated);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
@@ -5624,12 +5614,10 @@ html[data-reduced-motion="true"] .tray-btn {
 }
 
 .retro-row-title {
-  font-family: var(--font-display);
   color: var(--text-primary);
 }
 
 .retro-row-sub {
-  font-family: var(--font-ui);
   color: var(--text-secondary);
 }
 
@@ -5640,7 +5628,6 @@ html[data-reduced-motion="true"] .tray-btn {
 }
 
 .retro-selector-label {
-  font-family: var(--font-display);
   color: var(--accent-primary-hi);
 }
 
@@ -5658,7 +5645,6 @@ html[data-reduced-motion="true"] .tray-btn {
 }
 
 .retro-card-title {
-  font-family: var(--font-display);
   color: var(--accent-primary);
   border-bottom-color: var(--border-subtle);
 }
@@ -5668,12 +5654,10 @@ html[data-reduced-motion="true"] .tray-btn {
 }
 
 .retro-stat-label {
-  font-family: var(--font-ui);
   color: var(--text-secondary);
 }
 
 .retro-stat-value {
-  font-family: var(--font-ui);
   color: var(--text-primary);
 }
 
@@ -5689,14 +5673,12 @@ html[data-reduced-motion="true"] .tray-btn {
 }
 
 .retro-ach-name {
-  font-family: var(--font-display);
   color: var(--text-primary);
 }
 
 .retro-ach-desc,
 .retro-ach-count,
 .retro-empty {
-  font-family: var(--font-ui);
   color: var(--text-secondary);
 }
 
@@ -5715,17 +5697,14 @@ html[data-reduced-motion="true"] .tray-btn {
 }
 
 .retro-hs-mode {
-  font-family: var(--font-ui);
   color: var(--text-secondary);
 }
 
 .retro-hs-points {
-  font-family: var(--font-display);
   color: var(--accent-primary-hi);
 }
 
 .retro-reset-btn {
-  font-family: var(--font-ui);
   background: rgba(230, 57, 70, 0.16);
   color: #ff8c95;
   border: 1px solid rgba(230, 57, 70, 0.36);
